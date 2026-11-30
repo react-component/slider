@@ -144,17 +144,19 @@ const Handle = React.forwardRef<HTMLDivElement, HandleProps>((props, ref) => {
   };
 
   const handleKeyUp = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    switch (e.which || e.keyCode) {
-      case KeyCode.LEFT:
-      case KeyCode.RIGHT:
-      case KeyCode.UP:
-      case KeyCode.DOWN:
-      case KeyCode.HOME:
-      case KeyCode.END:
-      case KeyCode.PAGE_UP:
-      case KeyCode.PAGE_DOWN:
-        onChangeComplete?.();
-        break;
+    if (!mergedDisabled && keyboard) {
+      switch (e.which || e.keyCode) {
+        case KeyCode.LEFT:
+        case KeyCode.RIGHT:
+        case KeyCode.UP:
+        case KeyCode.DOWN:
+        case KeyCode.HOME:
+        case KeyCode.END:
+        case KeyCode.PAGE_UP:
+        case KeyCode.PAGE_DOWN:
+          onChangeComplete?.();
+          break;
+      }
     }
   };
 
