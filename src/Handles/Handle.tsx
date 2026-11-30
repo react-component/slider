@@ -144,6 +144,10 @@ const Handle = React.forwardRef<HTMLDivElement, HandleProps>((props, ref) => {
   };
 
   const handleKeyUp = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (mergedDisabled || !keyboard) {
+      return;
+    }
+
     switch (e.which || e.keyCode) {
       case KeyCode.LEFT:
       case KeyCode.RIGHT:

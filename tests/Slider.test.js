@@ -714,4 +714,37 @@ describe('Slider', () => {
       render(<Slider value={value} tooltip={{ open: true }} styles={{ tracks: {} }} />);
     });
   });
+
+  it('should not trigger onChangeComplete on keyUp when keyboard is false or handle is disabled', () => {
+    const onChangeComplete = jest.fn();
+    const { container, rerender } = render(
+      <Slider defaultValue={50} keyboard={false} onChangeComplete={onChangeComplete} />,
+    );
+    const handle = container.querySelector('.rc-slider-handle');
+    fireEvent.keyDown(handle, { keyCode: keyCode.RIGHT });
+    fireEvent.keyUp(handle, { keyCode: keyCode.RIGHT });
+    expect(onChangeComplete).not.toHaveBeenCalled();
+
+    rerender(<Slider defaultValue={50} disabled onChangeComplete={onChangeComplete} />);
+    fireEvent.keyDown(handle, { keyCode: keyCode.RIGHT });
+    fireEvent.keyUp(handle, { keyCode: keyCode.RIGHT });
+    expect(onChangeComplete).not.toHaveBeenCalled();
+
+    const { container: rangeContainer } = render(
+      <Slider
+        range
+        defaultValue={[20, 80]}
+        disabled={[true, false]}
+        onChangeComplete={onChangeComplete}
+      />,
+    );
+    const handles = rangeContainer.querySelectorAll('.rc-slider-handle');
+    fireEvent.keyDown(handles[0], { keyCode: keyCode.RIGHT });
+    fireEvent.keyUp(handles[0], { keyCode: keyCode.RIGHT });
+    expect(onChangeComplete).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(handles[1], { keyCode: keyCode.RIGHT });
+    fireEvent.keyUp(handles[1], { keyCode: keyCode.RIGHT });
+    expect(onChangeComplete).toHaveBeenCalledTimes(1);
+  });
 });
