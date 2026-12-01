@@ -550,9 +550,7 @@ describe('Range', () => {
   });
 
   it('sets aria-invalid on the handles', () => {
-    const { container } = render(
-      <Slider range ariaInvalidForHandle={[true, false]} />,
-    );
+    const { container } = render(<Slider range ariaInvalidForHandle={[true, false]} />);
     expect(container.getElementsByClassName('rc-slider-handle')[0]).toHaveAttribute(
       'aria-invalid',
       'true',
@@ -573,6 +571,15 @@ describe('Range', () => {
       'aria-invalid',
       'true',
     );
+  });
+
+  it('falls back to global aria-invalid for omitted range entries', () => {
+    const { container } = render(
+      <Slider range ariaInvalid="grammar" ariaInvalidForHandle={[false]} />,
+    );
+    const handles = container.getElementsByClassName('rc-slider-handle');
+    expect(handles[0]).toHaveAttribute('aria-invalid', 'false');
+    expect(handles[1]).toHaveAttribute('aria-invalid', 'grammar');
   });
 
   it('sets aria-valuetext on the handles', () => {
@@ -1206,13 +1213,4 @@ describe('Range', () => {
       expect(getLastChange(onChange)[0]).toBeLessThanOrEqual(50);
     });
   });
-});
-
-it('falls back to global aria-invalid for omitted range entries', () => {
-  const { container } = render(
-    <Slider range ariaInvalid="grammar" ariaInvalidForHandle={[false]} />,
-  );
-  const handles = container.getElementsByClassName('rc-slider-handle');
-  expect(handles[0]).toHaveAttribute('aria-invalid', 'false');
-  expect(handles[1]).toHaveAttribute('aria-invalid', 'grammar');
 });
