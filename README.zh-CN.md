@@ -52,32 +52,18 @@ export default () => (
 
 在线预览：https://slider.react-component.vercel.app/
 
-### 拖动时显示提示
+### 拖动滑块手柄时显示提示
 
-安装 `@rc-component/tooltip`，然后用 `handleRender` 包装原有滑块。
-回调会收到当前滑块的值和拖动状态，因此也适用于范围滑块。
+将 [TooltipSlider 示例](./docs/examples/components/TooltipSlider.tsx) 复制到项目中，并在滑块组件之外安装 `@rc-component/tooltip` 和 `@rc-component/util`。示例通过 `handleRender` 包装原有手柄，并在数值变化时重新对齐提示。
 
 ```tsx
-import Slider from '@rc-component/slider';
-import Tooltip from '@rc-component/tooltip';
+import TooltipSlider from './TooltipSlider';
 import '@rc-component/slider/assets/index.css';
-import '@rc-component/tooltip/assets/bootstrap.css';
 
-export default function SliderWithTooltip() {
-  return (
-    <Slider
-      defaultValue={30}
-      handleRender={(handle, { value, dragging }) => (
-        <Tooltip placement="top" overlay={String(value)} visible={dragging}>
-          {handle}
-        </Tooltip>
-      )}
-    />
-  );
-}
+<TooltipSlider range defaultValue={[30, 70]} tipFormatter={(value) => String(value)} />;
 ```
 
-如需在提示内容改变时保持对齐，请参阅 [TooltipSlider](./docs/examples/components/TooltipSlider.tsx)。
+单独拖动手柄时会显示提示；通过 `range={{ draggableTrack: true }}` 拖动整条轨道时不会显示提示。
 
 ## 示例
 
