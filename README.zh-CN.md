@@ -52,6 +52,33 @@ export default () => (
 
 在线预览：https://slider.react-component.vercel.app/
 
+### 拖动时显示提示
+
+安装 `@rc-component/tooltip`，然后用 `handleRender` 包装原有滑块。
+回调会收到当前滑块的值和拖动状态，因此也适用于范围滑块。
+
+```tsx
+import Slider from '@rc-component/slider';
+import Tooltip from '@rc-component/tooltip';
+import '@rc-component/slider/assets/index.css';
+import '@rc-component/tooltip/assets/bootstrap.css';
+
+export default function SliderWithTooltip() {
+  return (
+    <Slider
+      defaultValue={30}
+      handleRender={(handle, { value, dragging }) => (
+        <Tooltip placement="top" overlay={String(value)} visible={dragging}>
+          {handle}
+        </Tooltip>
+      )}
+    />
+  );
+}
+```
+
+如需在提示内容改变时保持对齐，请参阅 [TooltipSlider](./docs/examples/components/TooltipSlider.tsx)。
+
 ## 示例
 
 运行本地 dumi 站点：

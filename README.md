@@ -53,6 +53,33 @@ export default () => (
 
 Online preview: https://slider.react-component.vercel.app/
 
+### Show a tooltip while dragging
+
+Install `@rc-component/tooltip` and wrap the original handle with `handleRender`.
+The callback receives the value and drag state for that handle, so it also works with range sliders.
+
+```tsx
+import Slider from '@rc-component/slider';
+import Tooltip from '@rc-component/tooltip';
+import '@rc-component/slider/assets/index.css';
+import '@rc-component/tooltip/assets/bootstrap.css';
+
+export default function SliderWithTooltip() {
+  return (
+    <Slider
+      defaultValue={30}
+      handleRender={(handle, { value, dragging }) => (
+        <Tooltip placement="top" overlay={String(value)} visible={dragging}>
+          {handle}
+        </Tooltip>
+      )}
+    />
+  );
+}
+```
+
+For an example that keeps the tooltip aligned while its contents change, see [TooltipSlider](./docs/examples/components/TooltipSlider.tsx).
+
 ## Examples
 
 Run the local dumi site:
