@@ -70,6 +70,20 @@ describe('Common', () => {
     expect(container.getElementsByClassName('rc-slider-dot')).toHaveLength(6);
   });
 
+  it('should not throw RangeError when step has more than 100 decimal places', () => {
+    // 1e-101 gives maxDecimal=101 without the clamp, which makes toFixed throw RangeError
+    expect(() => {
+      render(<Slider min={0} max={5e-101} step={1e-101} dots />);
+    }).not.toThrow();
+  });
+
+  it('should not hang when max-min overflows to Infinity', () => {
+    // 1e308 - (-1e308) = Infinity in floating-point, causing an infinite loop without the guard
+    expect(() => {
+      render(<Slider min={-1e308} max={1e308} step={1e308} dots />);
+    }).not.toThrow();
+  });
+
   it('should render normally when `dots=true` and `step=null`', () => {
     const { container } = render(<Slider step={null} dots />);
     expect(() => container).not.toThrowError();

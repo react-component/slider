@@ -31,9 +31,17 @@ const Steps: React.FC<StepsProps> = (props) => {
         const [coefficient, exponent = '0'] = String(num).toLowerCase().split('e');
         return Math.max(0, (coefficient.split('.')[1] || '').length - Number(exponent));
       };
-      const maxDecimal = Math.max(getDecimal(step), getDecimal(max), getDecimal(min));
-      // One more than the whole steps that fit, in case float error makes the count one short
+      // toFixed(digits) throws RangeError for digits > 100; clamp to that limit
+      const maxDecimal = Math.min(
+        Math.max(getDecimal(step), getDecimal(max), getDecimal(min)),
+        100,
+      );
+      // One more than the whole steps that fit, in case float error makes the count one short.
+      // (max - min) can overflow to Infinity for extreme values; skip the loop in that case.
       const count = Math.floor((max - min) / step) + 1;
+      if (!isFinite(count)) {
+        return Array.from(dotSet);
+      }
       for (let index = 0; index <= count; index += 1) {
         const current = Number((min + index * step).toFixed(maxDecimal));
         if (current <= max) {
