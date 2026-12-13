@@ -25,10 +25,16 @@ const Steps: React.FC<StepsProps> = (props) => {
 
     // Fill dots
     if (dots && step !== null) {
-      let current = min;
-      while (current <= max) {
+      // Compute each dot from `min` and cut it like `formatStepValue` does, so that
+      // float error (0.1 + 0.2) neither drops the dot at `max` nor duplicates a mark
+      const getDecimal = (num: number) => (String(num).split('.')[1] || '').length;
+      const maxDecimal = Math.max(getDecimal(step), getDecimal(max), getDecimal(min));
+      for (let index = 0; ; index += 1) {
+        const current = Number((min + index * step).toFixed(maxDecimal));
+        if (current > max) {
+          break;
+        }
         dotSet.add(current);
-        current += step;
       }
     }
 

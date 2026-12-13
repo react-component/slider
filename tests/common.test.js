@@ -50,6 +50,21 @@ describe('Common', () => {
     expect(container2.getElementsByClassName('rc-slider-dot-active')).toHaveLength(4);
   });
 
+  it('should render a dot at max when the step has decimals', () => {
+    const { container } = render(<Slider min={0} max={0.3} step={0.1} value={0.3} dots />);
+    const dots = container.getElementsByClassName('rc-slider-dot');
+    expect(dots).toHaveLength(4);
+    expect(dots[3]).toHaveStyle('left: 100%');
+    expect(container.getElementsByClassName('rc-slider-dot-active')).toHaveLength(4);
+  });
+
+  it('should not render a dot twice when it falls on a mark', () => {
+    const { container } = render(
+      <Slider min={0} max={1.7} step={0.1} marks={{ 0.3: '0.3', 1.7: '1.7' }} dots />,
+    );
+    expect(container.getElementsByClassName('rc-slider-dot')).toHaveLength(18);
+  });
+
   it('should render normally when `dots=true` and `step=null`', () => {
     const { container } = render(<Slider step={null} dots />);
     expect(() => container).not.toThrow();
