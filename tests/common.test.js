@@ -70,11 +70,11 @@ describe('Common', () => {
     expect(container.getElementsByClassName('rc-slider-dot')).toHaveLength(6);
   });
 
-  it('should not throw RangeError when step has more than 100 decimal places', () => {
-    // 1e-101 gives maxDecimal=101 without the clamp, which makes toFixed throw RangeError
-    expect(() => {
-      render(<Slider min={0} max={5e-101} step={1e-101} dots />);
-    }).not.toThrow();
+  it('should render 6 dots when step has more than 100 decimal places', () => {
+    // 1e-101 gives rawDecimal=101 which exceeds the toFixed limit; the fix uses
+    // raw float values so the 6 distinct dots (0..5e-101) are preserved.
+    const { container } = render(<Slider min={0} max={5e-101} step={1e-101} dots />);
+    expect(container.getElementsByClassName('rc-slider-dot')).toHaveLength(6);
   });
 
   it('should not hang when max-min overflows to Infinity', () => {
