@@ -76,6 +76,7 @@ const Tracks: React.FC<TrackProps> = (props) => {
           start={start}
           end={end}
           key={index}
+          dragDisabled={!!propsOnStartMove && hasDisabledHandle}
           onStartMove={onStartMove}
         />
       ))}

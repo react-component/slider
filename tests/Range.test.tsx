@@ -31,15 +31,11 @@ describe('Range', () => {
     index = 0,
   ) {
     const ele = container.getElementsByClassName(element)[index];
-    const mouseDown = createEvent.mouseDown(ele);
-    (mouseDown as any).pageX = start;
-    (mouseDown as any).pageY = start;
+    const mouseDown = createEvent.mouseDown(ele, { clientX: start, clientY: start });
 
     const preventDefault = jest.fn();
 
     Object.defineProperties(mouseDown, {
-      clientX: { get: () => start },
-      clientY: { get: () => start },
       preventDefault: { value: preventDefault },
     });
 
@@ -53,9 +49,7 @@ describe('Range', () => {
   }
 
   function doMouseDrag(end: number) {
-    const mouseMove = createEvent.mouseMove(document);
-    (mouseMove as any).pageX = end;
-    (mouseMove as any).pageY = end;
+    const mouseMove = createEvent.mouseMove(document, { clientX: end, clientY: end });
     fireEvent(document, mouseMove);
   }
 
@@ -262,7 +256,7 @@ describe('Range', () => {
       keyCode: keyCode.RIGHT,
     });
 
-    expect(onAfterChange).not.toBeCalled();
+    expect(onAfterChange).not.toHaveBeenCalled();
   });
 
   it('should render Multi-Range with value correctly', () => {
@@ -683,7 +677,7 @@ describe('Range', () => {
       const handleFocus = jest.fn();
       const { container } = render(<Slider range min={0} max={20} onFocus={handleFocus} />);
       container.querySelector<HTMLDivElement>('.rc-slider-handle')!.focus();
-      expect(handleFocus).toBeCalled();
+      expect(handleFocus).toHaveBeenCalled();
     });
 
     it('blur()', () => {
@@ -1128,9 +1122,7 @@ describe('Range', () => {
       });
       fireEvent(track, mouseDown);
 
-      const mouseMove = createEvent.mouseMove(document);
-      (mouseMove as any).pageX = 20;
-      (mouseMove as any).pageY = 20;
+      const mouseMove = createEvent.mouseMove(document, { clientX: 20, clientY: 20 });
       fireEvent(document, mouseMove);
       fireEvent.mouseUp(document);
 
@@ -1151,6 +1143,17 @@ describe('Range', () => {
       doMouseMove(enabledContainer, 20, 30, 'rc-slider-track');
       fireEvent.mouseUp(document);
       expect(onMove).toHaveBeenCalledWith([30, 70]);
+    });
+
+    it('keeps ordinary track clicks working with a disabled handle', () => {
+      const onChange = jest.fn();
+      const { container } = render(
+        <Slider range defaultValue={[0, 50]} disabled={[false, true]} onChange={onChange} />,
+      );
+
+      doMouseDown(container, 20, 'rc-slider-track', true);
+      fireEvent.mouseUp(document);
+      expect(onChange).toHaveBeenCalledWith([20, 50]);
     });
 
     it('keeps keyboard movement inside disabled handle boundaries', () => {

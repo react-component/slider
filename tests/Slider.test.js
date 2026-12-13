@@ -479,7 +479,7 @@ describe('Slider', () => {
         <Slider min={0} max={10} defaultValue={0} onFocus={handleFocus} />,
       );
       container.getElementsByClassName('rc-slider-handle')[0].focus();
-      expect(handleFocus).toBeCalled();
+      expect(handleFocus).toHaveBeenCalled();
 
       unmount();
     });
@@ -491,7 +491,7 @@ describe('Slider', () => {
       );
       container.getElementsByClassName('rc-slider-handle')[0].focus();
       container.getElementsByClassName('rc-slider-handle')[0].blur();
-      expect(handleBlur).toBeCalled();
+      expect(handleBlur).toHaveBeenCalled();
 
       unmount();
     });
@@ -503,10 +503,10 @@ describe('Slider', () => {
       render(<Slider ref={ref} onFocus={onFocus} onBlur={onBlur} />);
 
       ref.current.focus();
-      expect(onFocus).toBeCalled();
+      expect(onFocus).toHaveBeenCalled();
 
       ref.current.blur();
-      expect(onBlur).toBeCalled();
+      expect(onBlur).toHaveBeenCalled();
     });
   });
 
@@ -670,9 +670,8 @@ describe('Slider', () => {
     );
     const handle = container.querySelector('.rc-slider-handle');
 
-    fireEvent.mouseDown(handle, { pageX: 50 });
-    const firstMove = createEvent.mouseMove(document);
-    firstMove.pageX = 60;
+    fireEvent.mouseDown(handle, { clientX: 50 });
+    const firstMove = createEvent.mouseMove(document, { clientX: 60 });
     fireEvent(document, firstMove);
     expect(onChange).toHaveBeenCalled();
     const lastDraggedValue = onChange.mock.calls[onChange.mock.calls.length - 1][0];
@@ -682,8 +681,7 @@ describe('Slider', () => {
     expect(onParentMouseUp.mock.calls[0][0].defaultPrevented).toBe(false);
     expect(onChangeComplete).toHaveBeenCalledWith(lastDraggedValue);
 
-    const moveAfterRelease = createEvent.mouseMove(document);
-    moveAfterRelease.pageX = 70;
+    const moveAfterRelease = createEvent.mouseMove(document, { clientX: 70 });
     fireEvent(document, moveAfterRelease);
     expect(onChange).not.toHaveBeenCalled();
   });
@@ -698,8 +696,7 @@ describe('Slider', () => {
     expect(onChange).toHaveBeenLastCalledWith(20);
 
     // Drag
-    const mouseMove = createEvent.mouseMove(document);
-    mouseMove.pageX = 100;
+    const mouseMove = createEvent.mouseMove(document, { clientX: 100 });
     fireEvent(document, mouseMove);
     expect(onChange).toHaveBeenLastCalledWith(100);
   });

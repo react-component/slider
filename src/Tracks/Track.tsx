@@ -13,6 +13,7 @@ export interface TrackProps {
   end: number;
   index: number;
   onStartMove?: OnStartMove;
+  dragDisabled?: boolean;
 }
 
 const Track: React.FC<TrackProps> = (props) => {
@@ -26,6 +27,11 @@ const Track: React.FC<TrackProps> = (props) => {
 
   // ============================ Events ============================
   const onInternalStartMove = (e: React.MouseEvent | React.TouchEvent) => {
+    if (props.dragDisabled) {
+      // Don't let a blocked track drag start a single-handle drag on the slider.
+      e.stopPropagation();
+      return;
+    }
     if (!disabled && onStartMove) {
       onStartMove(e, -1);
     }
