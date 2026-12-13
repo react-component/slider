@@ -20,7 +20,7 @@
 - 通过一个共享组件支持单值和范围滑块。
 - 提供标记、点、键盘交互、反向和垂直布局。
 - 通过 `range` 配置支持可编辑范围手柄和可拖动轨道。
-- 引入用于轨道、导轨和手柄的语义 `classNames` 和 `styles` 插槽。
+- 引入用于轨道、导轨、手柄和刻度的语义 `classNames` 和 `styles` 插槽。
 
 ## 安装
 
@@ -79,7 +79,7 @@ npm start
 | `ariaValueTextFormatterForHandle` | `((value: number) => string) \| ((value: number) => string)[]` | - | `aria-valuetext` 格式化函数。 |
 | `autoFocus` | boolean | - | 挂载后自动聚焦滑块。 |
 | `className` | string | - | 附加 className。 |
-| `classNames` | `Partial<Record<'tracks' \| 'track' \| 'rail' \| 'handle', string>>` | - | 内部插槽的语义化 className。 |
+| `classNames` | `Partial<Record<'tracks' \| 'track' \| 'rail' \| 'handle' \| 'marks' \| 'markText', string>>` | - | 内部插槽的语义化 className。`marks` 作用于刻度容器，`markText` 作用于每个刻度文字。 |
 | `count` | number | - | 已废弃。请使用 `range.minCount` 或 `range.maxCount`。 |
 | `defaultValue` | number \| number[] | - | 初始值。 |
 | `disabled` | boolean \| boolean[] | false | 禁用全部滑块或指定滑块。 |
@@ -107,7 +107,7 @@ npm start
 | `startPoint` | number | `min` | 单值轨迹的起点。 |
 | `step` | number \| null | 1 | 步长。使用 `null` 时以标记作为步进。 |
 | `style` | React.CSSProperties | - | 根样式。 |
-| `styles` | `Partial<Record<'tracks' \| 'track' \| 'rail' \| 'handle', React.CSSProperties>>` | - | 内部插槽的语义化样式。 |
+| `styles` | `Partial<Record<'tracks' \| 'track' \| 'rail' \| 'handle' \| 'marks' \| 'markText', React.CSSProperties>>` | - | 内部插槽的语义化样式。`markText` 会保留计算出的定位（`left`/`right`/`top`/`bottom`/`transform`），且每个刻度自身的 `style` 优先级更高。 |
 | `tabIndex` | number \| number[] | 0 | 滑块的 tabIndex。 |
 | `track` | boolean | - | 是否渲染轨道元素。 |
 | `trackStyle` | React.CSSProperties \| React.CSSProperties[] | - | 已废弃。请使用 `styles.track`。 |
