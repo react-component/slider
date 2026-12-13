@@ -44,9 +44,21 @@ const Steps: React.FC<StepsProps> = (props) => {
       if (!isFinite(count)) {
         return Array.from(dotSet);
       }
+      // For the useRaw path, float multiplication (e.g. 9 * 1e-101) introduces
+      // a small error that can push computed values just above max or away from
+      // an exact mark.  Snap to max, min, or any mark that's within half a step.
+      const halfStep = step * 0.5;
+      const snapRaw = (val: number): number => {
+        if (Math.abs(val - max) < halfStep) return max;
+        if (Math.abs(val - min) < halfStep) return min;
+        for (const mark of marks) {
+          if (Math.abs(val - mark.value) < halfStep) return mark.value;
+        }
+        return val;
+      };
       for (let index = 0; index <= count; index += 1) {
         const raw = min + index * step;
-        const current = useRaw ? raw : Number(raw.toFixed(maxDecimal));
+        const current = useRaw ? snapRaw(raw) : Number(raw.toFixed(maxDecimal));
         if (current <= max) {
           dotSet.add(current);
         }

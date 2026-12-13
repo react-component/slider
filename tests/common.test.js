@@ -77,6 +77,23 @@ describe('Common', () => {
     expect(container.getElementsByClassName('rc-slider-dot')).toHaveLength(6);
   });
 
+  it('should include the endpoint dot when float multiplication error pushes raw above max', () => {
+    // 9 * 1e-101 = 9.000000000000001e-101 in float64, which is > max=9e-101.
+    // Without snapping, the last dot is dropped, leaving 9 instead of 10.
+    const { container } = render(<Slider min={0} max={9e-101} step={1e-101} dots />);
+    expect(container.getElementsByClassName('rc-slider-dot')).toHaveLength(10);
+  });
+
+  it('should not duplicate a mark when the computed dot is off by float error', () => {
+    // With max=1e-100 and a mark at 9e-101, index=9 computes 9.000000000000001e-101.
+    // Without snapping that equals neither 9e-101 nor any toFixed value, so the Set
+    // holds both, giving 12 dots instead of 11.
+    const { container } = render(
+      <Slider min={0} max={1e-100} step={1e-101} dots marks={{ '9e-101': 'end' }} />,
+    );
+    expect(container.getElementsByClassName('rc-slider-dot')).toHaveLength(11);
+  });
+
   it('should not hang when max-min overflows to Infinity', () => {
     // 1e308 - (-1e308) = Infinity in floating-point, causing an infinite loop without the guard
     expect(() => {
