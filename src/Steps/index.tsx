@@ -31,11 +31,13 @@ const Steps: React.FC<StepsProps> = (props) => {
         const [coefficient, exponent = '0'] = String(num).toLowerCase().split('e');
         return Math.max(0, (coefficient.split('.')[1] || '').length - Number(exponent));
       };
-      // toFixed(digits) throws RangeError for digits > 100; clamp to that limit
-      const maxDecimal = Math.min(
-        Math.max(getDecimal(step), getDecimal(max), getDecimal(min)),
-        100,
-      );
+      // toFixed(digits) throws RangeError for digits > 100.  When the step
+      // needs more than 100 decimal places (e.g. step=1e-101) the values are
+      // already distinct in float64, so we skip toFixed entirely and use the
+      // raw computed value.
+      const rawDecimal = Math.max(getDecimal(step), getDecimal(max), getDecimal(min));
+      const useRaw = rawDecimal > 100;
+      const maxDecimal = useRaw ? 0 : rawDecimal;
       // One more than the whole steps that fit, in case float error makes the count one short.
       // (max - min) can overflow to Infinity for extreme values; skip the loop in that case.
       const count = Math.floor((max - min) / step) + 1;
@@ -43,7 +45,8 @@ const Steps: React.FC<StepsProps> = (props) => {
         return Array.from(dotSet);
       }
       for (let index = 0; index <= count; index += 1) {
-        const current = Number((min + index * step).toFixed(maxDecimal));
+        const raw = min + index * step;
+        const current = useRaw ? raw : Number(raw.toFixed(maxDecimal));
         if (current <= max) {
           dotSet.add(current);
         }
