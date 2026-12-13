@@ -65,6 +65,11 @@ describe('Common', () => {
     expect(container.getElementsByClassName('rc-slider-dot')).toHaveLength(18);
   });
 
+  it('should render dots for a step written in exponent notation', () => {
+    const { container } = render(<Slider min={0} max={5e-8} step={1e-8} dots />);
+    expect(container.getElementsByClassName('rc-slider-dot')).toHaveLength(6);
+  });
+
   it('should render normally when `dots=true` and `step=null`', () => {
     const { container } = render(<Slider step={null} dots />);
     expect(() => container).not.toThrow();
