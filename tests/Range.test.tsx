@@ -1145,6 +1145,28 @@ describe('Range', () => {
       expect(onMove).toHaveBeenCalledWith([30, 70]);
     });
 
+    it('blocks clicks on the aggregate track only when track dragging is disabled by a handle', () => {
+      const onChange = jest.fn();
+      const props = {
+        defaultValue: [0, 50],
+        disabled: [false, true],
+        styles: { tracks: { height: 8 } },
+        onChange,
+      };
+      const { container, rerender } = render(
+        <Slider {...props} range={{ draggableTrack: true }} />,
+      );
+
+      doMouseDown(container, 20, 'rc-slider-tracks', true);
+      fireEvent.mouseUp(document);
+      expect(onChange).not.toHaveBeenCalled();
+
+      rerender(<Slider {...props} range />);
+      doMouseDown(container, 20, 'rc-slider-tracks', true);
+      fireEvent.mouseUp(document);
+      expect(onChange).toHaveBeenCalledWith([20, 50]);
+    });
+
     it('keeps ordinary track clicks working with a disabled handle', () => {
       const onChange = jest.fn();
       const { container } = render(
