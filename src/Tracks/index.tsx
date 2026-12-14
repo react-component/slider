@@ -22,6 +22,7 @@ const Tracks: React.FC<TrackProps> = (props) => {
     [isHandleDisabled, values],
   );
 
+  const dragDisabled = !!propsOnStartMove && hasDisabledHandle;
   const onStartMove = hasDisabledHandle ? undefined : propsOnStartMove;
 
   // =========================== List ===========================
@@ -62,6 +63,7 @@ const Tracks: React.FC<TrackProps> = (props) => {
         end={trackList[trackList.length - 1].end}
         replaceCls={clsx(classNames.tracks, `${prefixCls}-tracks`)}
         style={styles.tracks}
+        dragDisabled={dragDisabled}
       />
     ) : null;
 
@@ -76,6 +78,7 @@ const Tracks: React.FC<TrackProps> = (props) => {
           start={start}
           end={end}
           key={index}
+          dragDisabled={dragDisabled}
           onStartMove={onStartMove}
         />
       ))}
