@@ -46,13 +46,18 @@ const Steps: React.FC<StepsProps> = (props) => {
       }
       // For the useRaw path, float multiplication (e.g. 9 * 1e-101) introduces
       // a small error that can push computed values just above max or away from
-      // an exact mark.  Snap to max, min, or any mark that's within half a step.
-      const halfStep = step * 0.5;
+      // an exact mark.  Snap to max, min, or any mark within that rounding error
+      // (a few ulps of the value, never more than half a step), so a mark that
+      // is really off the step grid does not replace the dot next to it.
       const snapRaw = (val: number): number => {
-        if (Math.abs(val - max) < halfStep) return max;
-        if (Math.abs(val - min) < halfStep) return min;
+        const tol = Math.min(
+          step * 0.5,
+          4 * Number.EPSILON * Math.max(Math.abs(val), Math.abs(min)),
+        );
+        if (Math.abs(val - max) <= tol) return max;
+        if (Math.abs(val - min) <= tol) return min;
         for (const mark of marks) {
-          if (Math.abs(val - mark.value) < halfStep) return mark.value;
+          if (Math.abs(val - mark.value) <= tol) return mark.value;
         }
         return val;
       };
