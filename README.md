@@ -57,7 +57,7 @@ Online preview: https://slider.react-component.vercel.app/
 
 Copy the [TooltipSlider example](./docs/examples/components/TooltipSlider.tsx) into your project and install `@rc-component/tooltip` and `@rc-component/util` alongside the slider. The example wraps each original handle with `handleRender` and realigns the tooltip when its value changes.
 
-```tsx
+```tsx title="TooltipSlider" pure
 import TooltipSlider from './TooltipSlider';
 import '@rc-component/slider/assets/index.css';
 
