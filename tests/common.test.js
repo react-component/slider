@@ -94,6 +94,15 @@ describe('Common', () => {
     expect(container.getElementsByClassName('rc-slider-dot')).toHaveLength(11);
   });
 
+  it('should keep the step dot next to an off-step mark when step has more than 100 decimal places', () => {
+    // 4.2e-101 is within half a step of the dot at 4e-101 but not on the step grid,
+    // so both must render: 11 step dots plus the mark.
+    const { container } = render(
+      <Slider min={0} max={1e-100} step={1e-101} dots marks={{ '4.2e-101': 'mark' }} />,
+    );
+    expect(container.getElementsByClassName('rc-slider-dot')).toHaveLength(12);
+  });
+
   it('should not hang when max-min overflows to Infinity', () => {
     // 1e308 - (-1e308) = Infinity in floating-point, causing an infinite loop without the guard
     expect(() => {
