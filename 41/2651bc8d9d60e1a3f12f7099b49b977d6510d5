@@ -1,0 +1,25 @@
+README.zh-CN.md
+  s_bcf357c9ff8f99::t_f23dab528e2a8d 95,123
+src/Marks/Mark.tsx
+  s_bcf357c9ff8f99::t_fc38ba12076dc7 26,30
+src/interface.ts
+  s_bcf357c9ff8f99::t_89dd3e766ce7d6 13
+tests/marks.test.js
+  s_bcf357c9ff8f99::t_2e0f4652bade71 54,66,69,81,106,111
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "412651bc8d9d60e1a3f12f7099b49b977d6510d5",
+  "prompts": {},
+  "sessions": {
+    "s_bcf357c9ff8f99": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2790a-7c02-7b62-85bd-af9a713a8619",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "二货机器人 <smith3816@gmail.com>"
+    }
+  }
+}
