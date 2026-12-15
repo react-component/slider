@@ -51,7 +51,7 @@ describe('marks', () => {
     expect(onChangeComplete).toHaveBeenCalledWith(30);
   });
 
-  it('should support semantic classNames and styles for marks and markText', () => {
+  it('should support semantic classNames and styles for marks and mark', () => {
     const marks = {
       0: '0',
       30: { label: '30', style: { color: 'rgb(255, 0, 0)', left: '10%' } },
@@ -63,10 +63,10 @@ describe('marks', () => {
         range
         value={[0, 30]}
         marks={marks}
-        classNames={{ marks: 'custom-marks', markText: 'custom-mark-text' }}
+        classNames={{ marks: 'custom-marks', mark: 'custom-mark' }}
         styles={{
           marks: { fontSize: 20 },
-          markText: { color: 'rgb(0, 0, 255)', fontWeight: 'bold', left: '99%', transform: 'none' },
+          mark: { color: 'rgb(0, 0, 255)', fontWeight: 'bold', left: '99%', transform: 'none' },
         }}
       />,
     );
@@ -78,7 +78,7 @@ describe('marks', () => {
     const markTexts = container.querySelectorAll('.rc-slider-mark-text');
     expect(markTexts).toHaveLength(3);
     markTexts.forEach((node) => {
-      expect(node).toHaveClass('custom-mark-text');
+      expect(node).toHaveClass('custom-mark');
       expect(node).toHaveStyle({ fontWeight: 'bold' });
     });
 
@@ -103,12 +103,12 @@ describe('marks', () => {
     expect(markTexts[1]).toHaveStyle({ color: 'rgb(255, 0, 0)', left: '10%' });
   });
 
-  it('should keep vertical positioning with semantic markText styles', () => {
+  it('should keep vertical positioning with semantic mark styles', () => {
     const { container } = render(
       <Slider
         vertical
         marks={{ 20: '20' }}
-        styles={{ markText: { bottom: 0, color: 'rgb(0, 128, 0)' } }}
+        styles={{ mark: { bottom: 0, color: 'rgb(0, 128, 0)' } }}
       />,
     );
     const markText = container.querySelector('.rc-slider-mark-text');

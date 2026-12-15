@@ -23,11 +23,11 @@ const Mark: React.FC<MarkProps> = (props) => {
 
   return (
     <span
-      className={clsx(textCls, classNames.markText, {
+      className={clsx(textCls, classNames.mark, {
         [`${textCls}-active`]: included && includedStart <= value && value <= includedEnd,
       })}
       // Semantic styles < position < per mark `style`
-      style={{ ...styles.markText, ...positionStyle, ...style }}
+      style={{ ...styles.mark, ...positionStyle, ...style }}
       onMouseDown={(e) => {
         e.stopPropagation();
       }}

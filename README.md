@@ -15,7 +15,6 @@
 
 <p align="center">English | <a href="./README.zh-CN.md">简体中文</a></p>
 
-
 ## Highlights
 
 - Supports single-value and range sliders with one shared component.
@@ -93,7 +92,7 @@ Then open `http://localhost:8000`.
 | `ariaValueTextFormatterForHandle` | `((value: number) => string) \| ((value: number) => string)[]` | - | Formatter for `aria-valuetext`. |
 | `autoFocus` | boolean | - | Focus the slider on mount. |
 | `className` | string | - | Additional class name. |
-| `classNames` | `Partial<Record<'tracks' \| 'track' \| 'rail' \| 'handle' \| 'marks' \| 'markText', string>>` | - | Semantic class names for internal slots. `marks` is the marks container and `markText` is applied to every mark label. |
+| `classNames` | `Partial<Record<'tracks' \| 'track' \| 'rail' \| 'handle' \| 'marks' \| 'mark', string>>` | - | Semantic class names for internal slots. `marks` is the marks container and `mark` is applied to every mark label. |
 | `count` | number | - | Deprecated. Use `range.minCount` or `range.maxCount`. |
 | `defaultValue` | number \| number[] | - | Initial value. |
 | `disabled` | boolean \| boolean[] | false | Disable all handles or specific handles. |
@@ -121,7 +120,7 @@ Then open `http://localhost:8000`.
 | `startPoint` | number | `min` | Start point for a single-value track. |
 | `step` | number \| null | 1 | Step size. Use `null` to use marks as steps. |
 | `style` | React.CSSProperties | - | Root style. |
-| `styles` | `Partial<Record<'tracks' \| 'track' \| 'rail' \| 'handle' \| 'marks' \| 'markText', React.CSSProperties>>` | - | Semantic styles for internal slots. For `markText`, the computed position (`left`/`right`/`top`/`bottom`/`transform`) is kept, and each mark's own `style` takes priority. |
+| `styles` | `Partial<Record<'tracks' \| 'track' \| 'rail' \| 'handle' \| 'marks' \| 'mark', React.CSSProperties>>` | - | Semantic styles for internal slots. For `mark`, the computed position (`left`/`right`/`top`/`bottom`/`transform`) is kept, and each mark's own `style` takes priority. |
 | `tabIndex` | number \| number[] | 0 | Handle tab index. |
 | `track` | boolean | - | Whether to render track elements. |
 | `trackStyle` | React.CSSProperties \| React.CSSProperties[] | - | Deprecated. Use `styles.track`. |
