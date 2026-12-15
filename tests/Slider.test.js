@@ -33,6 +33,22 @@ describe('Slider', () => {
     });
   });
 
+  it('resets the handle and track when min reaches max', () => {
+    const { container, rerender } = render(<Slider min={0} max={10} value={5} />);
+    const handle = container.querySelector('.rc-slider-handle');
+    const track = container.querySelector('.rc-slider-track');
+    expect(handle).toHaveStyle({ left: '50%' });
+    expect(track).toHaveStyle({ width: '50%' });
+
+    rerender(<Slider min={10} max={10} value={5} />);
+    expect(handle).toHaveStyle({ left: '0%' });
+    expect(track).toHaveStyle({ left: '0%', width: '0%' });
+
+    rerender(<Slider min={0} max={10} value={5} />);
+    expect(handle).toHaveStyle({ left: '50%' });
+    expect(track).toHaveStyle({ width: '50%' });
+  });
+
   it('should render Slider correctly where value > startPoint', () => {
     const { container } = render(<Slider value={50} startPoint={20} />);
     expect(container.getElementsByClassName('rc-slider-handle')[0]).toHaveStyle({ left: '50%' });
