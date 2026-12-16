@@ -66,6 +66,7 @@ function useDrag(
         }
         if (mouseUpEventRef.current) {
           touchEventTargetRef.current.removeEventListener('touchend', mouseUpEventRef.current);
+          touchEventTargetRef.current.removeEventListener('touchcancel', mouseUpEventRef.current);
         }
       }
     },
@@ -231,6 +232,7 @@ function useDrag(
         }
         if (mouseUpEventRef.current) {
           touchEventTargetRef.current.removeEventListener('touchend', mouseUpEventRef.current);
+          touchEventTargetRef.current.removeEventListener('touchcancel', mouseUpEventRef.current);
         }
       }
       mouseMoveEventRef.current = null;
@@ -246,6 +248,7 @@ function useDrag(
     document.addEventListener('mouseup', onMouseUp, true);
     document.addEventListener('mousemove', onMouseMove);
     e.currentTarget.addEventListener('touchend', onMouseUp);
+    e.currentTarget.addEventListener('touchcancel', onMouseUp);
     e.currentTarget.addEventListener('touchmove', onMouseMove);
     mouseMoveEventRef.current = onMouseMove;
     mouseUpEventRef.current = onMouseUp;

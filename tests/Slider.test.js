@@ -686,6 +686,43 @@ describe('Slider', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('should finish dragging when a touch is cancelled', () => {
+    const onChange = jest.fn();
+    const onChangeComplete = jest.fn();
+    const { getByRole } = render(
+      <Slider defaultValue={50} onChange={onChange} onChangeComplete={onChangeComplete} />,
+    );
+    const handle = getByRole('slider');
+
+    fireEvent.touchStart(handle, { targetTouches: [{ pageX: 50, pageY: 0 }] });
+    fireEvent.touchMove(handle, { targetTouches: [{ pageX: 60, pageY: 0 }] });
+    expect(handle).toHaveClass('rc-slider-handle-dragging');
+    expect(onChange).toHaveBeenLastCalledWith(60);
+
+    fireEvent.touchCancel(handle);
+    expect(handle).not.toHaveClass('rc-slider-handle-dragging');
+    expect(onChangeComplete).toHaveBeenCalledWith(60);
+
+    onChange.mockClear();
+    fireEvent.touchMove(handle, { targetTouches: [{ pageX: 70, pageY: 0 }] });
+    fireEvent.touchEnd(handle);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onChangeComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it('should remove the touchcancel listener when unmounted during a drag', () => {
+    const onChangeComplete = jest.fn();
+    const { getByRole, unmount } = render(<Slider onChangeComplete={onChangeComplete} />);
+    const handle = getByRole('slider');
+
+    fireEvent.touchStart(handle, { targetTouches: [{ pageX: 0, pageY: 0 }] });
+    expect(handle).toHaveClass('rc-slider-handle-dragging');
+    unmount();
+
+    fireEvent.touchCancel(handle);
+    expect(onChangeComplete).not.toHaveBeenCalled();
+  });
+
   // https://github.com/react-component/slider/pull/948
   it('could drag handler after click tracker', () => {
     const onChange = jest.fn();
