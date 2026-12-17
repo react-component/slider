@@ -13,7 +13,7 @@ export interface MarkProps {
 
 const Mark: React.FC<MarkProps> = (props) => {
   const { prefixCls, style, children, value, onClick } = props;
-  const { min, max, direction, includedStart, includedEnd, included } =
+  const { min, max, direction, includedStart, includedEnd, included, classNames, styles } =
     React.useContext(SliderContext);
 
   const textCls = `${prefixCls}-text`;
@@ -23,10 +23,11 @@ const Mark: React.FC<MarkProps> = (props) => {
 
   return (
     <span
-      className={clsx(textCls, {
+      className={clsx(textCls, classNames.mark, {
         [`${textCls}-active`]: included && includedStart <= value && value <= includedEnd,
       })}
-      style={{ ...positionStyle, ...style }}
+      // Semantic styles < position < per mark `style`
+      style={{ ...styles.mark, ...positionStyle, ...style }}
       onMouseDown={(e) => {
         e.stopPropagation();
       }}

@@ -456,6 +456,21 @@ describe('Slider', () => {
     );
   });
 
+  it('sets aria-invalid on the handle', () => {
+    const { container } = render(<Slider ariaInvalid={true} />);
+    expect(container.getElementsByClassName('rc-slider-handle')[0]).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+  });
+
+  it('does not set aria-invalid by default', () => {
+    const { container } = render(<Slider />);
+    expect(container.getElementsByClassName('rc-slider-handle')[0]).not.toHaveAttribute(
+      'aria-invalid',
+    );
+  });
+
   it('sets aria-valuetext on the handle', () => {
     const { container } = render(
       <Slider

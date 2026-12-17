@@ -115,6 +115,7 @@ export interface SliderProps<ValueType = number | number[]> {
   ariaLabelledByForHandle?: string | string[];
   ariaDescribedByForHandle?: string | string[];
   ariaRequired?: boolean;
+  ariaInvalid?: boolean;
   ariaValueTextFormatterForHandle?: AriaValueFormat | AriaValueFormat[];
 }
 
@@ -184,6 +185,7 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
     ariaLabelledByForHandle,
     ariaDescribedByForHandle,
     ariaRequired,
+    ariaInvalid,
     ariaValueTextFormatterForHandle,
   } = props;
 
@@ -594,6 +596,7 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
       ariaLabelledByForHandle,
       ariaDescribedByForHandle,
       ariaRequired,
+      ariaInvalid,
       ariaValueTextFormatterForHandle,
       styles: styles || {},
       classNames: classNames || {},
@@ -615,6 +618,7 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
       ariaLabelledByForHandle,
       ariaDescribedByForHandle,
       ariaRequired,
+      ariaInvalid,
       ariaValueTextFormatterForHandle,
       styles,
       classNames,
