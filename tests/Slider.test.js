@@ -472,6 +472,21 @@ describe('Slider', () => {
     );
   });
 
+  it('sets aria-invalid on the handle', () => {
+    const { container } = render(<Slider ariaInvalid={true} />);
+    expect(container.getElementsByClassName('rc-slider-handle')[0]).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+  });
+
+  it('does not set aria-invalid by default', () => {
+    const { container } = render(<Slider />);
+    expect(container.getElementsByClassName('rc-slider-handle')[0]).not.toHaveAttribute(
+      'aria-invalid',
+    );
+  });
+
   it('sets aria-valuetext on the handle', () => {
     const { container } = render(
       <Slider
@@ -700,6 +715,43 @@ describe('Slider', () => {
     const moveAfterRelease = createEvent.mouseMove(document, { clientX: 70 });
     fireEvent(document, moveAfterRelease);
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('should finish dragging when a touch is cancelled', () => {
+    const onChange = jest.fn();
+    const onChangeComplete = jest.fn();
+    const { getByRole } = render(
+      <Slider defaultValue={50} onChange={onChange} onChangeComplete={onChangeComplete} />,
+    );
+    const handle = getByRole('slider');
+
+    fireEvent.touchStart(handle, { targetTouches: [{ pageX: 50, pageY: 0 }] });
+    fireEvent.touchMove(handle, { targetTouches: [{ pageX: 60, pageY: 0 }] });
+    expect(handle).toHaveClass('rc-slider-handle-dragging');
+    expect(onChange).toHaveBeenLastCalledWith(60);
+
+    fireEvent.touchCancel(handle);
+    expect(handle).not.toHaveClass('rc-slider-handle-dragging');
+    expect(onChangeComplete).toHaveBeenCalledWith(60);
+
+    onChange.mockClear();
+    fireEvent.touchMove(handle, { targetTouches: [{ pageX: 70, pageY: 0 }] });
+    fireEvent.touchEnd(handle);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onChangeComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it('should remove the touchcancel listener when unmounted during a drag', () => {
+    const onChangeComplete = jest.fn();
+    const { getByRole, unmount } = render(<Slider onChangeComplete={onChangeComplete} />);
+    const handle = getByRole('slider');
+
+    fireEvent.touchStart(handle, { targetTouches: [{ pageX: 0, pageY: 0 }] });
+    expect(handle).toHaveClass('rc-slider-handle-dragging');
+    unmount();
+
+    fireEvent.touchCancel(handle);
+    expect(onChangeComplete).not.toHaveBeenCalled();
   });
 
   // https://github.com/react-component/slider/pull/948
