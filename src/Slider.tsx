@@ -558,10 +558,15 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
   }, [sortedCacheValues, rangeEnabled, mergedMin]);
 
   // ============================= Refs =============================
+  const focus = useEvent(() => {
+    const firstEnabledIndex = rawValues.findIndex((_, index) => !isHandleDisabled(index));
+    if (firstEnabledIndex !== -1) {
+      handlesRef.current?.focus(firstEnabledIndex);
+    }
+  });
+
   React.useImperativeHandle(ref, () => ({
-    focus: () => {
-      handlesRef.current!.focus(0);
-    },
+    focus,
     blur: () => {
       const { activeElement } = document;
       if (containerRef.current?.contains(activeElement)) {
@@ -574,9 +579,9 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
   const autoFocusRef = React.useRef(autoFocus);
   React.useEffect(() => {
     if (autoFocusRef.current) {
-      handlesRef.current!.focus(0);
+      focus();
     }
-  }, []);
+  }, [focus]);
 
   // =========================== Context ============================
   const context = React.useMemo<SliderContextProps>(

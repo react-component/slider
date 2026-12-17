@@ -1,9 +1,9 @@
 /* eslint-disable max-len, no-undef, react/no-string-refs, no-param-reassign, max-classes-per-file */
 import '@testing-library/jest-dom';
-import { createEvent, fireEvent, render } from '@testing-library/react';
+import { act, createEvent, fireEvent, render } from '@testing-library/react';
 import { KeyCode as keyCode, resetWarned, spyElementPrototypes } from '@rc-component/util';
 import React from 'react';
-import Slider from '../src';
+import Slider, { type SliderRef } from '../src';
 
 describe('Range', () => {
   beforeAll(() => {
@@ -1000,6 +1000,29 @@ describe('Range', () => {
 
     const getLastChange = (onChange: jest.Mock) =>
       onChange.mock.calls[onChange.mock.calls.length - 1][0];
+
+    it('focuses the first enabled handle on mount with autoFocus', () => {
+      const { container } = render(
+        <Slider range autoFocus defaultValue={[20, 50, 80]} disabled={[true, false, false]} />,
+      );
+
+      expect(getHandle(container, 1)).toHaveFocus();
+    });
+
+    it('focus() skips disabled handles and does nothing when all are disabled', () => {
+      const ref = React.createRef<SliderRef>();
+      const { container, rerender } = render(
+        <Slider ref={ref} range value={[20, 50, 80]} disabled={[true, true, false]} />,
+      );
+
+      act(() => ref.current!.focus());
+      expect(getHandle(container, 2)).toHaveFocus();
+      act(() => ref.current!.blur());
+
+      rerender(<Slider ref={ref} range value={[20, 50, 80]} disabled={[true, true, true]} />);
+      act(() => ref.current!.focus());
+      expect(container.contains(document.activeElement)).toBe(false);
+    });
 
     it('respects handle disabled state and boolean disabled fallback', () => {
       const onChange = jest.fn();
