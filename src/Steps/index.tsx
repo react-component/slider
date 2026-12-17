@@ -2,6 +2,7 @@ import * as React from 'react';
 import type { InternalMarkObj } from '../Marks';
 import SliderContext from '../context';
 import Dot from './Dot';
+import { getStepDecimal } from '../util';
 
 export interface StepsProps {
   prefixCls: string;
@@ -25,17 +26,13 @@ const Steps: React.FC<StepsProps> = (props) => {
 
     // Fill dots
     if (dots && step !== null) {
-      // Compute each dot from `min` and cut it to the decimals of `step`, `min` and `max`,
+      // Compute each dot from `min` and cut it to the decimals of `step` and `min`,
       // so that float error (0.1 + 0.2) neither drops the dot at `max` nor duplicates a mark
-      const getDecimal = (num: number) => {
-        const [coefficient, exponent = '0'] = String(num).toLowerCase().split('e');
-        return Math.max(0, (coefficient.split('.')[1] || '').length - Number(exponent));
-      };
       // toFixed(digits) throws RangeError for digits > 100.  When the step
       // needs more than 100 decimal places (e.g. step=1e-101) the values are
       // already distinct in float64, so we skip toFixed entirely and use the
       // raw computed value.
-      const rawDecimal = Math.max(getDecimal(step), getDecimal(max), getDecimal(min));
+      const rawDecimal = getStepDecimal(step, min);
       const useRaw = rawDecimal > 100;
       const maxDecimal = useRaw ? 0 : rawDecimal;
       // One more than the whole steps that fit, in case float error makes the count one short.
