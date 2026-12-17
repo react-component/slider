@@ -70,6 +70,13 @@ describe('Common', () => {
     expect(container.getElementsByClassName('rc-slider-dot')).toHaveLength(6);
   });
 
+  it('should not split a mark from its dot when max has more decimals than step', () => {
+    const { container } = render(
+      <Slider min={0} max={1.0000000000000002} step={0.1} marks={{ 0.6: '0.6' }} dots />,
+    );
+    expect(container.getElementsByClassName('rc-slider-dot')).toHaveLength(11);
+  });
+
   it('should render 6 dots when step has more than 100 decimal places', () => {
     // 1e-101 gives rawDecimal=101 which exceeds the toFixed limit; the fix uses
     // raw float values so the 6 distinct dots (0..5e-101) are preserved.

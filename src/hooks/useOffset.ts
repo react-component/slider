@@ -1,5 +1,6 @@
 import * as React from 'react';
 import type { InternalMarkObj } from '../Marks';
+import { getStepDecimal } from '../util';
 
 /** Format the value in the range of [min, max] */
 type FormatRangeValue = (value: number) => number;
@@ -125,10 +126,10 @@ export default function useOffset(
       if (step !== null) {
         const stepValue = min + Math.round((formatRangeValue(val) - min) / step) * step;
 
-        // Cut number in case to be like 0.30000000000000004
-        const getDecimal = (num: number) => (String(num).split('.')[1] || '').length;
-        const maxDecimal = Math.max(getDecimal(step), getDecimal(max), getDecimal(min));
-        const fixedValue = Number(stepValue.toFixed(maxDecimal));
+        // Cut number in case to be like 0.30000000000000004.
+        // toFixed only takes up to 100 digits; past that the values are already distinct.
+        const maxDecimal = getStepDecimal(step, min);
+        const fixedValue = maxDecimal <= 100 ? Number(stepValue.toFixed(maxDecimal)) : stepValue;
 
         return min <= fixedValue && fixedValue <= max ? fixedValue : null!;
       }

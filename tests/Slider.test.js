@@ -113,6 +113,19 @@ describe('Slider', () => {
     expect(onChange).toHaveBeenCalledWith(51);
   });
 
+  it('keeps a step written in exponent form when a key is pressed', () => {
+    const onChange = jest.fn();
+    const { container } = render(
+      <Slider min={0} max={5e-8} step={1e-8} defaultValue={2e-8} onChange={onChange} />,
+    );
+
+    fireEvent.keyDown(container.getElementsByClassName('rc-slider-handle')[0], {
+      keyCode: keyCode.UP,
+    });
+
+    expect(onChange).toHaveBeenCalledWith(3e-8);
+  });
+
   it('decreases the value for reverse-vertical when key "up" is pressed', () => {
     const onChange = jest.fn();
     const { container } = render(<Slider defaultValue={50} onChange={onChange} reverse vertical />);
