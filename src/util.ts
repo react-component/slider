@@ -1,7 +1,7 @@
 import type { Direction } from './interface';
 
 export function getOffset(value: number, min: number, max: number) {
-  return (value - min) / (max - min);
+  return min === max ? 0 : (value - min) / (max - min);
 }
 
 export function getDirectionStyle(direction: Direction, value: number, min: number, max: number) {
