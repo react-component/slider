@@ -99,7 +99,7 @@ Then open `http://localhost:8000`.
 | `dots` | boolean | false | Show dots at each valid step position. |
 | `dotStyle` | React.CSSProperties \| `(dotValue: number) => React.CSSProperties` | - | Style for dots. |
 | `handleRender` | `HandlesProps['handleRender']` | - | Custom handle renderer. |
-| `handleStyle` | React.CSSProperties \| React.CSSProperties[] | - | Deprecated. Use `styles.handle`. |
+| `handleStyle` | React.CSSProperties \| React.CSSProperties[] | - | Deprecated. Use `styles.handle` for a shared style. It does not replace an array of per-handle styles. |
 | `id` | string | - | Root id. |
 | `included` | boolean | true | Whether the track is rendered as a continuous selected interval. |
 | `keyboard` | boolean | true | Enable keyboard interaction. |
@@ -123,7 +123,7 @@ Then open `http://localhost:8000`.
 | `styles` | `Partial<Record<'tracks' \| 'track' \| 'rail' \| 'handle' \| 'marks' \| 'mark', React.CSSProperties>>` | - | Semantic styles for internal slots. For `mark`, the computed position (`left`/`right`/`top`/`bottom`/`transform`) is kept, and each mark's own `style` takes priority. |
 | `tabIndex` | number \| number[] | 0 | Handle tab index. |
 | `track` | boolean | - | Whether to render track elements. |
-| `trackStyle` | React.CSSProperties \| React.CSSProperties[] | - | Deprecated. Use `styles.track`. |
+| `trackStyle` | React.CSSProperties \| React.CSSProperties[] | - | Deprecated. Use `styles.track` for a shared style. It does not replace an array of per-track styles. |
 | `value` | number \| number[] | - | Controlled value. |
 | `vertical` | boolean | false | Render vertically. |
 
