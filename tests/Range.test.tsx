@@ -546,6 +546,34 @@ describe('Range', () => {
 
     test('mouse', (container) => doMouseMove(container, 0, 20, 'rc-slider-track'));
     test('touch', (container) => doTouchMove(container, 0, 20, 'rc-slider-track'));
+
+    it('stops tracking the mouse when a native drag ends without mouseup', () => {
+      const onChange = jest.fn();
+      const onChangeComplete = jest.fn();
+      const { container } = render(
+        <div draggable>
+          <Slider
+            range={{ draggableTrack: true }}
+            defaultValue={[0, 30]}
+            onChange={onChange}
+            onChangeComplete={onChangeComplete}
+          />
+        </div>,
+      );
+
+      doMouseDown(container, 10, 'rc-slider-track');
+      fireEvent.dragStart(container.firstElementChild);
+      fireEvent.dragEnd(container.firstElementChild);
+      doMouseDrag(40);
+      fireEvent.mouseUp(document);
+      expect(onChange).not.toHaveBeenCalled();
+      expect(onChangeComplete).not.toHaveBeenCalled();
+
+      doMouseMove(container, 10, 30, 'rc-slider-track');
+      fireEvent.mouseUp(document);
+      expect(onChangeComplete).toHaveBeenCalledTimes(1);
+      expect(onChangeComplete).toHaveBeenCalledWith([20, 50]);
+    });
   });
 
   it('sets aria-orientation to default on the handle', () => {

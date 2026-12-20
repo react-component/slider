@@ -59,6 +59,7 @@ function useDrag(
       }
       if (mouseUpEventRef.current) {
         document.removeEventListener('mouseup', mouseUpEventRef.current, true);
+        document.removeEventListener('dragend', mouseUpEventRef.current, true);
       }
       if (touchEventTargetRef.current) {
         if (mouseMoveEventRef.current) {
@@ -225,6 +226,7 @@ function useDrag(
       }
 
       document.removeEventListener('mouseup', onMouseUp, true);
+      document.removeEventListener('dragend', onMouseUp, true);
       document.removeEventListener('mousemove', onMouseMove);
       if (touchEventTargetRef.current) {
         if (mouseMoveEventRef.current) {
@@ -239,13 +241,19 @@ function useDrag(
       mouseUpEventRef.current = null;
       touchEventTargetRef.current = null;
 
-      finishChange(deleteMark);
+      if (event.type !== 'dragend') {
+        finishChange(deleteMark);
+      }
 
       setDraggingIndex(-1);
       setDraggingDelete(false);
     };
 
     document.addEventListener('mouseup', onMouseUp, true);
+    // A native drag can take over the mouse gesture and suppress mouseup.
+    if (e.type === 'mousedown') {
+      document.addEventListener('dragend', onMouseUp, true);
+    }
     document.addEventListener('mousemove', onMouseMove);
     e.currentTarget.addEventListener('touchend', onMouseUp);
     e.currentTarget.addEventListener('touchcancel', onMouseUp);
