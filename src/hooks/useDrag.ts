@@ -21,7 +21,7 @@ function useDrag(
   max: number,
   formatValue: (value: number) => number,
   triggerChange: (values: number[]) => void,
-  finishChange: (draggingDelete: boolean) => void,
+  finishChange: (draggingDelete: boolean, interrupted: boolean) => void,
   offsetValues: OffsetValues,
   editable: boolean,
   minCount: number,
@@ -241,9 +241,7 @@ function useDrag(
       mouseUpEventRef.current = null;
       touchEventTargetRef.current = null;
 
-      if (event.type !== 'dragend') {
-        finishChange(deleteMark);
-      }
+      finishChange(deleteMark, event.type === 'dragend');
 
       setDraggingIndex(-1);
       setDraggingDelete(false);

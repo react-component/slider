@@ -824,6 +824,29 @@ describe('Range', () => {
     });
 
     describe('drag out to remove', () => {
+      it('hides the active handle when a native drag interrupts removal', () => {
+        const onChangeComplete = jest.fn();
+        const { container } = render(
+          <div draggable>
+            <Slider
+              range={{ editable: true }}
+              defaultValue={[20, 60]}
+              activeHandleRender={(ori) => ori}
+              onChangeComplete={onChangeComplete}
+            />
+          </div>,
+        );
+
+        doMouseDown(container, 60, 'rc-slider-handle', false, 1);
+        fireEvent.mouseMove(document, { clientX: 60, clientY: 220 });
+        expect(container.querySelectorAll('.rc-slider-handle')).toHaveLength(3);
+
+        fireEvent.dragStart(container.firstElementChild);
+        fireEvent.dragEnd(container.firstElementChild);
+        expect(container.querySelectorAll('.rc-slider-handle')).toHaveLength(1);
+        expect(onChangeComplete).not.toHaveBeenCalled();
+      });
+
       it('uncontrolled', () => {
         const onChange = jest.fn();
         const onChangeComplete = jest.fn();
