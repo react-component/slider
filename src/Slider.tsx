@@ -250,7 +250,7 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
   const [isHandleDisabled, getDisabledState] = useDisabled(rawDisabled);
 
   // ============================ Format ============================
-  const [formatValue, offsetValues] = useOffset(
+  const [formatValue, offsetValues, getInsertionValue] = useOffset(
     mergedMin,
     mergedMax,
     mergedStep as number,
@@ -430,23 +430,11 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
         );
 
         if (!allowCross && mergedPush && nextValues.length > rawValues.length) {
-          // A new handle may have no room between its fixed neighbors or the range bounds.
-          const lower = focusIndex === 0 ? mergedMin : rawValues[focusIndex - 1] + mergedPush;
-          const upper =
-            focusIndex === rawValues.length ? mergedMax : rawValues[focusIndex] - mergedPush;
-          // An exact fit can round in opposite directions, e.g. 0.1 + 0.1 and 0.3 - 0.1.
-          const tolerance = Number.EPSILON * Math.max(Math.abs(lower), Math.abs(upper), mergedPush);
-          if (lower - upper > tolerance) {
+          const aligned = getInsertionValue(nextValues, focusIndex);
+          if (aligned === undefined) {
             return;
           }
-          if (Math.abs(lower - upper) <= tolerance) {
-            // Snap the constrained value, since the clicked mark can be outside the gap.
-            const aligned = formatValue(nextValues[focusIndex]);
-            if (lower - aligned > tolerance || aligned - upper > tolerance) {
-              return;
-            }
-            nextValues[focusIndex] = aligned;
-          }
+          nextValues[focusIndex] = aligned;
         }
 
         cloneNextValues.splice(0, cloneNextValues.length, ...nextValues);

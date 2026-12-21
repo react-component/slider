@@ -10,6 +10,8 @@ type FormatStepValue = (value: number) => number;
 /** Format value align with step & marks */
 type FormatValue = (value: number) => number;
 
+type GetInsertionValue = (values: number[], index: number) => number | undefined;
+
 type OffsetMode = 'unit' | 'dist';
 type IsHandleDisabled = (index: number) => boolean;
 
@@ -114,7 +116,7 @@ export default function useOffset(
   allowCross: boolean,
   pushable: false | number,
   isHandleDisabled: IsHandleDisabled,
-): [FormatValue, OffsetValues] {
+): [FormatValue, OffsetValues, GetInsertionValue] {
   const formatRangeValue: FormatRangeValue = React.useCallback(
     (val) => Math.max(min, Math.min(max, val)),
     [min, max],
@@ -279,6 +281,41 @@ export default function useOffset(
     );
   };
 
+  const getInsertionValue: GetInsertionValue = (values, index) => {
+    const value = values[index];
+    const candidates = markList.map((mark) => mark.value);
+    if (step !== null) {
+      // Clamping to a neighbor can land between steps. Rounding may leave the gap.
+      candidates.push(
+        formatStepValue(value - step),
+        formatStepValue(value + step),
+        formatStepValue(value),
+      );
+    }
+    candidates.push(min, max);
+
+    let closest: number | undefined;
+    let distance = Infinity;
+    candidates.forEach((candidate) => {
+      // Check each gap independently to allow for decimal rounding on both sides.
+      if (
+        candidate === null ||
+        candidate < min ||
+        candidate > max ||
+        (index > 0 && needPush(values[index - 1], candidate)) ||
+        (index < values.length - 1 && needPush(candidate, values[index + 1]))
+      ) {
+        return;
+      }
+      const dist = Math.abs(value - candidate);
+      if (dist <= distance) {
+        closest = candidate;
+        distance = dist;
+      }
+    });
+    return closest;
+  };
+
   // Values
   const offsetValues: OffsetValues = (values, offset, valueIndex, mode = 'unit') => {
     const nextValues = values.map<number>(formatValue);
@@ -413,5 +450,5 @@ export default function useOffset(
     };
   };
 
-  return [formatValue, offsetValues];
+  return [formatValue, offsetValues, getInsertionValue];
 }

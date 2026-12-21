@@ -1029,17 +1029,28 @@ describe('Range', () => {
     { values: [20, 40], gap: 20, mark: 5, step: 1, expected: [0, 20, 40] },
     { values: [0.1, 0.3], gap: 0.1, mark: 0.2, step: 0.1, expected: [0.1, 0.2, 0.3] },
     { values: [0.1, 0.3], gap: 0.1, mark: 0.15, step: 0.1, expected: [0.1, 0.2, 0.3] },
-  ])('allows an exact fit for mark $mark', ({ values, gap, mark, step, expected }) => {
+    { values: [0.1, 2.3], gap: 1.1, mark: 1.2, step: 0.1, expected: [0.1, 1.2, 2.3] },
+    { values: [10, 40], gap: 3.5, mark: 12, step: 1, expected: [10, 14, 40] },
+    { values: [20, 40], gap: 3.5, mark: 18, step: 1, expected: [16, 20, 40] },
+    {
+      values: [20, 40],
+      gap: 3.5,
+      mark: 18,
+      step: 1,
+      marks: { 16.25: 'Allowed' },
+      expected: [16.25, 20, 40],
+    },
+  ])('fits mark $mark inside the gap', ({ values, gap, mark, step, marks, expected }) => {
     const onChange = jest.fn();
     const onChangeComplete = jest.fn();
-    const { getByText } = render(
+    const { getByText, getAllByRole } = render(
       <Slider
         range={{ editable: true }}
         defaultValue={values}
         allowCross={false}
         step={step}
         pushable={gap}
-        marks={{ [mark]: 'Insert' }}
+        marks={{ ...marks, [mark]: 'Insert' }}
         onChange={onChange}
         onChangeComplete={onChangeComplete}
       />,
@@ -1047,6 +1058,9 @@ describe('Range', () => {
 
     fireEvent.click(getByText('Insert'));
 
+    expect(
+      getAllByRole('slider').map((handle) => Number(handle.getAttribute('aria-valuenow'))),
+    ).toEqual(expected);
     expect(onChange).toHaveBeenCalledWith(expected);
     expect(onChangeComplete).toHaveBeenCalledWith(expected);
   });
