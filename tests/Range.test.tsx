@@ -431,6 +431,62 @@ describe('Range', () => {
     expect(onChange).toHaveBeenLastCalledWith([0.5, 0.6, 0.7]);
   });
 
+  it('pushes across a large number of small steps in either direction', () => {
+    const onChange = jest.fn();
+    const { container } = render(
+      <Slider
+        range
+        max={1}
+        step={1e-9}
+        pushable={0.35}
+        defaultValue={[0.25, 0.6]}
+        onChange={onChange}
+      />,
+    );
+
+    doMouseMove(container, 25, 50);
+    fireEvent.mouseUp(document);
+    expect(onChange).toHaveBeenLastCalledWith([0.5, 0.85]);
+
+    doMouseMove(container, 85, 60, 'rc-slider-handle', 1);
+    fireEvent.mouseUp(document);
+    expect(onChange).toHaveBeenLastCalledWith([0.25, 0.6]);
+  });
+
+  it.each([
+    { step: 0.1, gap: 0.1, expected: 0.2 },
+    { step: null, gap: 0.1, expected: 0.17 },
+    { step: null, gap: true, expected: 0.25 },
+  ])(
+    'pushes to the nearest allowed step or mark with step $step and gap $gap',
+    ({ step, gap, expected }) => {
+      const onChange = jest.fn();
+      const { container } = render(
+        <Slider
+          range
+          max={1}
+          step={step}
+          marks={{ 0.17: 'A', 0.25: 'B', 0.3: 'C', 0.6: 'D' }}
+          pushable={gap}
+          defaultValue={[0.3, 0.6]}
+          onChange={onChange}
+        />,
+      );
+      doMouseMove(container, 60, 30, 'rc-slider-handle', 1);
+      fireEvent.mouseUp(document);
+      expect(onChange).toHaveBeenLastCalledWith([expected, 0.3]);
+    },
+  );
+
+  it.each([
+    { min: 1e-101, step: 0.1, value: 0.3 },
+    { min: 0, step: 1.2345678901234567e-101, value: 1.2345678901234567e-101 },
+    { min: 0.12345678901234567, step: 1e-101, value: 0.12345678901234567 },
+  ])('preserves the displayed value for min $min and step $step', ({ min, step, value }) => {
+    const { getByRole } = render(<Slider min={min} max={1} step={step} defaultValue={value} />);
+    expect(getByRole('slider')).toHaveAttribute('aria-valuenow', String(value));
+  });
+
   describe('should render correctly when allowCross', () => {
     function testLTR(name, func) {
       it(name, () => {
