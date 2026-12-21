@@ -108,6 +108,13 @@ export const getClosestEnabledHandleIndex = (
   return closestIndex;
 };
 
+function getDecimalPlaces(value: number) {
+  // For example, 1.25e-7 has nine decimal places.
+  const [coefficient, exponent = '0'] = String(value).split('e');
+  const fraction = coefficient.split('.')[1] || '';
+  return Math.max(0, fraction.length - Number(exponent));
+}
+
 export default function useOffset(
   min: number,
   max: number,
@@ -128,10 +135,13 @@ export default function useOffset(
         const stepIndex = Math.round((formatRangeValue(val) - min) / step);
         const stepValue = min + (stepIndex + stepOffset) * step;
 
-        // Cut number in case to be like 0.30000000000000004
-        const getDecimal = (num: number) => (String(num).split('.')[1] || '').length;
-        const maxDecimal = Math.max(getDecimal(step), getDecimal(max), getDecimal(min));
-        const fixedValue = Number(stepValue.toFixed(maxDecimal));
+        // Remove floating-point noise within the precision supported by toFixed.
+        const precision = Math.max(
+          getDecimalPlaces(step),
+          getDecimalPlaces(max),
+          getDecimalPlaces(min),
+        );
+        const fixedValue = precision <= 100 ? Number(stepValue.toFixed(precision)) : stepValue;
 
         return min <= fixedValue && fixedValue <= max ? fixedValue : null!;
       }

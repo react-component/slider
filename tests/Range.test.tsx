@@ -1030,6 +1030,21 @@ describe('Range', () => {
     { values: [0.1, 0.3], gap: 0.1, mark: 0.2, step: 0.1, expected: [0.1, 0.2, 0.3] },
     { values: [0.1, 0.3], gap: 0.1, mark: 0.15, step: 0.1, expected: [0.1, 0.2, 0.3] },
     { values: [0.1, 2.3], gap: 1.1, mark: 1.2, step: 0.1, expected: [0.1, 1.2, 2.3] },
+    { values: [0.5, 1], gap: 0.35, mark: 0.49, step: 1e-7, expected: [0.15, 0.5, 1] },
+    {
+      values: [5e-7, 1e-6],
+      gap: 1.25e-7,
+      mark: 4e-7,
+      step: 1.25e-7,
+      expected: [3.75e-7, 5e-7, 1e-6],
+    },
+    {
+      values: [2e-101, 4e-101],
+      gap: 1e-101,
+      mark: 1.5e-101,
+      step: 1e-101,
+      expected: [1e-101, 2e-101, 4e-101],
+    },
     { values: [10, 40], gap: 3.5, mark: 12, step: 1, expected: [10, 14, 40] },
     { values: [20, 40], gap: 3.5, mark: 18, step: 1, expected: [16, 20, 40] },
     {
