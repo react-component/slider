@@ -1065,6 +1065,36 @@ describe('Range', () => {
     expect(onChangeComplete).toHaveBeenCalledWith(expected);
   });
 
+  it('keeps the adjacent step when a rail click is clamped halfway between decimal steps', () => {
+    const onChange = jest.fn();
+    const onChangeComplete = jest.fn();
+    const { container, getAllByRole } = render(
+      <Slider
+        range={{ editable: true }}
+        min={-1}
+        max={1}
+        defaultValue={[-0.1, 0.15]}
+        marks={{ 0.15: 'Existing' }}
+        allowCross={false}
+        step={0.1}
+        pushable={0.1}
+        onChange={onChange}
+        onChangeComplete={onChangeComplete}
+      />,
+    );
+
+    // A click at 0.1 is capped at 0.15 - 0.1, leaving 0 as the only valid step.
+    doMouseDown(container, 55, 'rc-slider', true);
+    fireEvent.mouseUp(document);
+
+    const expected = [-0.1, 0, 0.15];
+    expect(onChange).toHaveBeenLastCalledWith(expected);
+    expect(onChangeComplete).toHaveBeenLastCalledWith(expected);
+    expect(
+      getAllByRole('slider').map((handle) => Number(handle.getAttribute('aria-valuenow'))),
+    ).toEqual(expected);
+  });
+
   it('skips an exact fit when no mark can satisfy the gap', () => {
     const onChange = jest.fn();
     const { getByText } = render(

@@ -5,7 +5,7 @@ import type { InternalMarkObj } from '../Marks';
 type FormatRangeValue = (value: number) => number;
 
 /** Format value align with step */
-type FormatStepValue = (value: number) => number;
+type FormatStepValue = (value: number, stepOffset?: number) => number;
 
 /** Format value align with step & marks */
 type FormatValue = (value: number) => number;
@@ -123,9 +123,10 @@ export default function useOffset(
   );
 
   const formatStepValue: FormatStepValue = React.useCallback(
-    (val) => {
+    (val, stepOffset = 0) => {
       if (step !== null) {
-        const stepValue = min + Math.round((formatRangeValue(val) - min) / step) * step;
+        const stepIndex = Math.round((formatRangeValue(val) - min) / step);
+        const stepValue = min + (stepIndex + stepOffset) * step;
 
         // Cut number in case to be like 0.30000000000000004
         const getDecimal = (num: number) => (String(num).split('.')[1] || '').length;
@@ -285,10 +286,10 @@ export default function useOffset(
     const value = values[index];
     const candidates = markList.map((mark) => mark.value);
     if (step !== null) {
-      // Clamping to a neighbor can land between steps. Rounding may leave the gap.
+      // Offset the rounded index so decimal rounding cannot skip an adjacent step.
       candidates.push(
-        formatStepValue(value - step),
-        formatStepValue(value + step),
+        formatStepValue(value, -1),
+        formatStepValue(value, 1),
         formatStepValue(value),
       );
     }
