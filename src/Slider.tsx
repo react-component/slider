@@ -391,7 +391,7 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
       // Create new values
       const cloneNextValues = [...rawValues];
 
-      let valueBeforeIndex = 0; // Record the index which value < newValue
+      let valueBeforeIndex = -1; // Insert at index 0 when no handle precedes newValue.
       const valueDist = rawValues.length
         ? Math.abs(newValue - rawValues[valueIndex])
         : mergedMax - mergedMin;

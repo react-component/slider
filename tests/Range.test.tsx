@@ -971,6 +971,39 @@ describe('Range', () => {
     expect(onChange).toHaveBeenLastCalledWith([10, 30]);
   });
 
+  it('inserts before the first handle when crossing is disabled', () => {
+    const onChange = jest.fn();
+    const { container } = render(
+      <Slider
+        range={{ editable: true }}
+        defaultValue={[20, 40]}
+        allowCross={false}
+        onChange={onChange}
+      />,
+    );
+
+    doMouseDown(container, 10, 'rc-slider', true);
+    fireEvent.mouseUp(document);
+
+    expect(onChange).toHaveBeenLastCalledWith([10, 20, 40]);
+  });
+
+  it('reports ordered values when adding a mark before the first handle', () => {
+    const onChangeComplete = jest.fn();
+    const { getByText } = render(
+      <Slider
+        range={{ editable: true }}
+        defaultValue={[20, 40]}
+        marks={{ 10: 'Ten' }}
+        onChangeComplete={onChangeComplete}
+      />,
+    );
+
+    fireEvent.click(getByText('Ten'));
+
+    expect(onChangeComplete).toHaveBeenCalledWith([10, 20, 40]);
+  });
+
   it('keeps pushable when inserting an editable handle', () => {
     const onChange = jest.fn();
     const { container } = render(
