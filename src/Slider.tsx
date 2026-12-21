@@ -436,11 +436,16 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
             focusIndex === rawValues.length ? mergedMax : rawValues[focusIndex] - mergedPush;
           // An exact fit can round in opposite directions, e.g. 0.1 + 0.1 and 0.3 - 0.1.
           const tolerance = Number.EPSILON * Math.max(Math.abs(lower), Math.abs(upper), mergedPush);
-          if (lower > upper) {
-            if (lower - newValue > tolerance || newValue - upper > tolerance) {
+          if (lower - upper > tolerance) {
+            return;
+          }
+          if (Math.abs(lower - upper) <= tolerance) {
+            // Snap the constrained value, since the clicked mark can be outside the gap.
+            const aligned = formatValue(nextValues[focusIndex]);
+            if (lower - aligned > tolerance || aligned - upper > tolerance) {
               return;
             }
-            nextValues[focusIndex] = newValue;
+            nextValues[focusIndex] = aligned;
           }
         }
 

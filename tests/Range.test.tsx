@@ -1028,8 +1028,10 @@ describe('Range', () => {
   it.each([
     { values: [20, 40], gap: 20, mark: 5, step: 1, expected: [0, 20, 40] },
     { values: [0.1, 0.3], gap: 0.1, mark: 0.2, step: 0.1, expected: [0.1, 0.2, 0.3] },
-  ])('allows an exact fit with a gap of $gap', ({ values, gap, mark, step, expected }) => {
+    { values: [0.1, 0.3], gap: 0.1, mark: 0.15, step: 0.1, expected: [0.1, 0.2, 0.3] },
+  ])('allows an exact fit for mark $mark', ({ values, gap, mark, step, expected }) => {
     const onChange = jest.fn();
+    const onChangeComplete = jest.fn();
     const { getByText } = render(
       <Slider
         range={{ editable: true }}
@@ -1039,12 +1041,33 @@ describe('Range', () => {
         pushable={gap}
         marks={{ [mark]: 'Insert' }}
         onChange={onChange}
+        onChangeComplete={onChangeComplete}
       />,
     );
 
     fireEvent.click(getByText('Insert'));
 
     expect(onChange).toHaveBeenCalledWith(expected);
+    expect(onChangeComplete).toHaveBeenCalledWith(expected);
+  });
+
+  it('skips an exact fit when no mark can satisfy the gap', () => {
+    const onChange = jest.fn();
+    const { getByText } = render(
+      <Slider
+        range={{ editable: true }}
+        defaultValue={[0.1, 0.3]}
+        allowCross={false}
+        step={null}
+        pushable={0.1}
+        marks={{ 0.1: 'Start', 0.15: 'Insert', 0.3: 'End' }}
+        onChange={onChange}
+      />,
+    );
+
+    fireEvent.click(getByText('Insert'));
+
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('keeps pushable when inserting an editable handle', () => {
