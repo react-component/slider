@@ -413,8 +413,8 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
         valueDist !== 0 &&
         (!maxCount || rawValues.length < maxCount)
       ) {
-        cloneNextValues.splice(valueBeforeIndex + 1, 0, newValue);
         focusIndex = valueBeforeIndex + 1;
+        cloneNextValues.splice(focusIndex, 0, newValue);
       } else {
         valueOffset = newValue - rawValues[valueIndex];
         focusIndex = valueIndex;
@@ -428,6 +428,22 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
           focusIndex,
           'dist',
         );
+
+        if (!allowCross && mergedPush && nextValues.length > rawValues.length) {
+          // A new handle may have no room between its fixed neighbors or the range bounds.
+          const lower = focusIndex === 0 ? mergedMin : rawValues[focusIndex - 1] + mergedPush;
+          const upper =
+            focusIndex === rawValues.length ? mergedMax : rawValues[focusIndex] - mergedPush;
+          // An exact fit can round in opposite directions, e.g. 0.1 + 0.1 and 0.3 - 0.1.
+          const tolerance = Number.EPSILON * Math.max(Math.abs(lower), Math.abs(upper), mergedPush);
+          if (lower > upper) {
+            if (lower - newValue > tolerance || newValue - upper > tolerance) {
+              return;
+            }
+            nextValues[focusIndex] = newValue;
+          }
+        }
+
         cloneNextValues.splice(0, cloneNextValues.length, ...nextValues);
       }
 
