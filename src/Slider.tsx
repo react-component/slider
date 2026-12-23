@@ -16,6 +16,7 @@ import useDisabled from './hooks/useDisabled';
 import useDrag from './hooks/useDrag';
 import useOffset, { getClosestEnabledHandleIndex } from './hooks/useOffset';
 import useRange from './hooks/useRange';
+import useTrackDrag from './hooks/useTrackDrag';
 import type {
   AriaValueFormat,
   Direction,
@@ -261,40 +262,15 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
   );
 
   // ============================ Values ============================
-  const markValues = React.useMemo(() => markList.map((mark) => mark.value), [markList]);
-  const [trackDrag, setTrackDrag] = React.useState<{
-    values: number[];
-    pendingFrom?: { value: typeof value; preserve: boolean };
-    min: number;
-    max: number;
-    step: number | null;
-    marks: number[];
-  } | null>(null);
-
-  // Keep displaying the accepted range while a controlled parent defers its update.
-  let preserveTrack = false;
-  if (trackDrag) {
-    const sameScale =
-      rangeDraggableTrack &&
-      trackDrag.min === mergedMin &&
-      trackDrag.max === mergedMax &&
-      trackDrag.step === mergedStep &&
-      isEqual(trackDrag.marks, markValues, true);
-    if (sameScale && isEqual(mergedValue, trackDrag.values, true)) {
-      preserveTrack = true;
-      if (trackDrag.pendingFrom) {
-        setTrackDrag({ ...trackDrag, pendingFrom: undefined });
-      }
-    } else if (
-      sameScale &&
-      trackDrag.pendingFrom &&
-      isEqual(mergedValue, trackDrag.pendingFrom.value, true)
-    ) {
-      preserveTrack = trackDrag.pendingFrom.preserve;
-    } else {
-      setTrackDrag(null);
-    }
-  }
+  const [preserveTrack, updateTrack] = useTrackDrag(
+    value,
+    mergedValue,
+    rangeDraggableTrack,
+    mergedMin,
+    mergedMax,
+    mergedStep,
+    markList,
+  );
 
   const rawValues = React.useMemo(() => {
     const valueList =
@@ -359,18 +335,7 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
         (val, index) =>
           isHandleDisabled(index) && cloneNextValues[index] === val && formatValue(val) !== val,
       );
-    setTrackDrag(
-      fromTrack || keepAnchor
-        ? {
-            values: [...cloneNextValues],
-            pendingFrom: value === undefined ? undefined : { value, preserve: preserveTrack },
-            min: mergedMin,
-            max: mergedMax,
-            step: mergedStep,
-            marks: markValues,
-          }
-        : null,
-    );
+    updateTrack(cloneNextValues, fromTrack || keepAnchor);
 
     // Trigger event if needed
     if (onChange && !isEqual(cloneNextValues, rawValues, true)) {
