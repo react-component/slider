@@ -2,7 +2,7 @@ import * as React from 'react';
 import { useEvent, useLayoutEffect } from '@rc-component/util';
 import { UnstableContext } from '../context';
 import type { Direction, OnStartMove } from '../interface';
-import type { OffsetValues } from './useOffset';
+import { getDecimal, type OffsetValues } from './useOffset';
 
 /** Drag to delete offset. It's a user experience number for dragging out */
 const REMOVE_DIST = 130;
@@ -119,7 +119,11 @@ function useDrag(
         // Use first value to revert back of valid offset (like steps marks)
         const formatStartValue = formatValue(startValue + offset);
         offset = formatStartValue - startValue;
-        const cloneCacheValues = originValues.map<number>((val) => val + offset);
+        // Cut number in case to be like 0.30000000000000004
+        const maxDecimal = Math.max(...[...originValues, formatStartValue].map(getDecimal));
+        const cloneCacheValues = originValues.map<number>((val) =>
+          Number((val + offset).toFixed(maxDecimal)),
+        );
         flushValues(cloneCacheValues);
       } else {
         // >>>> Dragging on the handle
