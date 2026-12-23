@@ -261,27 +261,40 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
   );
 
   // ============================ Values ============================
+  const markValues = React.useMemo(() => markList.map((mark) => mark.value), [markList]);
   const [trackDrag, setTrackDrag] = React.useState<{
     values: number[];
+    pendingFrom?: { value: typeof value; preserve: boolean };
     min: number;
     max: number;
     step: number | null;
+    marks: number[];
   } | null>(null);
 
-  // A controlled slider can echo a copy of the emitted values or replace them.
-  const preserveTrack =
-    trackDrag &&
-    rangeDraggableTrack &&
-    trackDrag.min === mergedMin &&
-    trackDrag.max === mergedMax &&
-    trackDrag.step === mergedStep &&
-    isEqual(mergedValue, trackDrag.values, true);
-
-  React.useEffect(() => {
-    if (trackDrag && !preserveTrack) {
+  // Keep displaying the accepted range while a controlled parent defers its update.
+  let preserveTrack = false;
+  if (trackDrag) {
+    const sameScale =
+      rangeDraggableTrack &&
+      trackDrag.min === mergedMin &&
+      trackDrag.max === mergedMax &&
+      trackDrag.step === mergedStep &&
+      isEqual(trackDrag.marks, markValues, true);
+    if (sameScale && isEqual(mergedValue, trackDrag.values, true)) {
+      preserveTrack = true;
+      if (trackDrag.pendingFrom) {
+        setTrackDrag({ ...trackDrag, pendingFrom: undefined });
+      }
+    } else if (
+      sameScale &&
+      trackDrag.pendingFrom &&
+      isEqual(mergedValue, trackDrag.pendingFrom.value, true)
+    ) {
+      preserveTrack = trackDrag.pendingFrom.preserve;
+    } else {
       setTrackDrag(null);
     }
-  }, [trackDrag, preserveTrack]);
+  }
 
   const rawValues = React.useMemo(() => {
     const valueList =
@@ -312,7 +325,7 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
     }
 
     // The track already snapped as a unit. Snapping each handle again changes its width.
-    if (preserveTrack && returnValues.length === trackDrag.values.length) {
+    if (preserveTrack && returnValues.length === valueList.length) {
       return returnValues;
     }
 
@@ -322,7 +335,7 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
     });
 
     return returnValues;
-  }, [mergedValue, rangeEnabled, mergedMin, count, formatValue, preserveTrack, trackDrag]);
+  }, [mergedValue, rangeEnabled, mergedMin, count, formatValue, preserveTrack]);
 
   const [disabled, hasDisabledHandle] = React.useMemo(
     () => getDisabledState(rawValues),
@@ -339,9 +352,23 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
     // Order first
     const cloneNextValues = [...nextValues].sort((a, b) => a - b);
 
+    // An off-step handle fixed after a track drag must remain an anchor.
+    const keepAnchor =
+      preserveTrack &&
+      rawValues.some(
+        (val, index) =>
+          isHandleDisabled(index) && cloneNextValues[index] === val && formatValue(val) !== val,
+      );
     setTrackDrag(
-      fromTrack
-        ? { values: [...cloneNextValues], min: mergedMin, max: mergedMax, step: mergedStep }
+      fromTrack || keepAnchor
+        ? {
+            values: [...cloneNextValues],
+            pendingFrom: value === undefined ? undefined : { value, preserve: preserveTrack },
+            min: mergedMin,
+            max: mergedMax,
+            step: mergedStep,
+            marks: markValues,
+          }
         : null,
     );
 

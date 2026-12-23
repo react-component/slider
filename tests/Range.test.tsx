@@ -596,6 +596,78 @@ describe('Range', () => {
     expect(onChangeComplete).toHaveBeenLastCalledWith([20, 44]);
   });
 
+  it('realigns a translated track only when the effective marks change', () => {
+    const slider = (marks: Record<number, string>) => (
+      <Slider range={{ draggableTrack: true }} step={10} marks={marks} defaultValue={[0, 24]} />
+    );
+    const { container, rerender, getAllByRole } = render(slider({ 24: '24' }));
+    doMouseMove(container, 0, 10, 'rc-slider-track');
+    fireEvent.mouseUp(document);
+
+    rerender(slider({ 24: 'updated label' }));
+    expect(getAllByRole('slider')[1]).toHaveAttribute('aria-valuenow', '34');
+    rerender(slider({ 35: '35' }));
+    expect(getAllByRole('slider')[1]).toHaveAttribute('aria-valuenow', '35');
+    rerender(slider({ 24: '24' }));
+    expect(getAllByRole('slider')[1]).toHaveAttribute('aria-valuenow', '30');
+  });
+
+  it('waits for a delayed controlled track update and discards replaced values', () => {
+    const onChange = jest.fn();
+    const slider = (value: number[]) => (
+      <Slider
+        range={{ draggableTrack: true }}
+        step={10}
+        marks={{ 24: '24' }}
+        value={value}
+        onChange={onChange}
+      />
+    );
+    const { container, rerender, getAllByRole } = render(slider([0, 24]));
+    doMouseMove(container, 0, 10, 'rc-slider-track');
+    fireEvent.mouseUp(document);
+    const [next] = onChange.mock.calls[0];
+    rerender(slider([0, 24]));
+    expect(getAllByRole('slider')[1]).toHaveAttribute('aria-valuenow', '24');
+    rerender(slider([...next]));
+    expect(getAllByRole('slider')[1]).toHaveAttribute('aria-valuenow', '34');
+
+    doMouseMove(container, 10, 20, 'rc-slider-track');
+    fireEvent.mouseUp(document);
+    expect(getAllByRole('slider')[1]).toHaveAttribute('aria-valuenow', '34');
+    rerender(slider([0, 50]));
+    rerender(slider([20, 44]));
+    expect(getAllByRole('slider')[1]).toHaveAttribute('aria-valuenow', '40');
+  });
+
+  it('keeps a disabled off-step anchor during keyboard and rail changes', () => {
+    const onChange = jest.fn();
+    const slider = (disabled: boolean) => (
+      <Slider
+        range={{ draggableTrack: true }}
+        step={10}
+        marks={{ 24: '24' }}
+        defaultValue={[0, 24]}
+        disabled={[false, disabled]}
+        onChange={onChange}
+      />
+    );
+    const { container, rerender, getAllByRole } = render(slider(false));
+    doMouseMove(container, 0, 10, 'rc-slider-track');
+    fireEvent.mouseUp(document);
+    rerender(slider(true));
+    fireEvent.keyDown(getAllByRole('slider')[0], { keyCode: keyCode.RIGHT });
+    expect(onChange).toHaveBeenLastCalledWith([20, 34]);
+    expect(getAllByRole('slider')[1]).toHaveAttribute('aria-valuenow', '34');
+    doMouseDown(container, 24, 'rc-slider', true);
+    fireEvent.mouseUp(document);
+    expect(onChange).toHaveBeenLastCalledWith([24, 34]);
+    expect(getAllByRole('slider')[1]).toHaveAttribute('aria-valuenow', '34');
+
+    fireEvent.keyDown(getAllByRole('slider')[0], { keyCode: keyCode.END });
+    expect(onChange).toHaveBeenLastCalledWith([34, 34]);
+  });
+
   it('keeps the controlled track within bounds after snapping', () => {
     const onChange = jest.fn();
     const onChangeComplete = jest.fn();
