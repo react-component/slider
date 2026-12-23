@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { createEvent, fireEvent, render } from '@testing-library/react';
+import { act, createEvent, fireEvent, render } from '@testing-library/react';
 import { clsx } from 'clsx';
 import { KeyCode as keyCode, spyElementPrototypes } from '@rc-component/util';
 import React from 'react';
@@ -538,6 +538,30 @@ describe('Slider', () => {
 
       ref.current.blur();
       expect(onBlur).toHaveBeenCalled();
+    });
+
+    it('blurs only the slider handle in its own document', () => {
+      const frame = document.body.appendChild(document.createElement('iframe'));
+      const doc = frame.contentDocument;
+      const container = doc.body.appendChild(doc.createElement('div'));
+      const other = doc.body.appendChild(doc.createElement('button'));
+      const ref = React.createRef();
+      const { unmount } = render(<Slider ref={ref} />, { container });
+
+      try {
+        const handle = container.querySelector('.rc-slider-handle');
+        act(() => ref.current.focus());
+        expect(doc.activeElement).toBe(handle);
+        act(() => ref.current.blur());
+        expect(doc.activeElement).not.toBe(handle);
+
+        other.focus();
+        ref.current.blur();
+        expect(doc.activeElement).toBe(other);
+      } finally {
+        unmount();
+        frame.remove();
+      }
     });
   });
 

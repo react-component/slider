@@ -563,9 +563,10 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
       handlesRef.current!.focus(0);
     },
     blur: () => {
-      const { activeElement } = document;
-      if (containerRef.current?.contains(activeElement)) {
-        (activeElement as HTMLElement)?.blur();
+      const container = containerRef.current;
+      const activeElement = container?.ownerDocument.activeElement;
+      if (activeElement && container.contains(activeElement)) {
+        (activeElement as HTMLElement).blur();
       }
     },
   }));
