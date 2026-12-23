@@ -668,6 +668,20 @@ describe('Slider', () => {
     expect(container.querySelector('.rc-slider-handle').style.left).toBe('100%');
   });
 
+  it('ignores out-of-range steps when aligning with max', () => {
+    const { getByRole } = render(<Slider min={-10} max={1} step={6} value={0} />);
+    const handle = getByRole('slider');
+    expect(handle).toHaveAttribute('aria-valuenow', '1');
+    expect(handle).toHaveStyle({ left: '100%' });
+  });
+
+  it('ignores out-of-range steps when aligning with a zero mark', () => {
+    const { getByRole } = render(
+      <Slider min={-10} max={1} step={6} marks={{ 0: 'Neutral' }} value={0} />,
+    );
+    expect(getByRole('slider')).toHaveAttribute('aria-valuenow', '0');
+  });
+
   it('not show decimal', () => {
     const onChange = jest.fn();
     const { container } = render(
