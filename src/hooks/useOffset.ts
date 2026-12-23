@@ -30,6 +30,12 @@ export type OffsetValues = (
   values: number[];
 };
 
+export const getDecimal = (num: number) => {
+  const [base, exponent = '0'] = String(num).split('e');
+  const decimal = (base.split('.')[1] || '').length - Number(exponent);
+  return Math.min(Math.max(decimal, 0), 100);
+};
+
 /**
  * Get the effective moving range for a handle.
  * Disabled handles are treated as fixed anchors, and `pushable` is applied as the gap
@@ -126,7 +132,6 @@ export default function useOffset(
         const stepValue = min + Math.round((formatRangeValue(val) - min) / step) * step;
 
         // Cut number in case to be like 0.30000000000000004
-        const getDecimal = (num: number) => (String(num).split('.')[1] || '').length;
         const maxDecimal = Math.max(getDecimal(step), getDecimal(max), getDecimal(min));
         const fixedValue = Number(stepValue.toFixed(maxDecimal));
 
