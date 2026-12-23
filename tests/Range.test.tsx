@@ -38,7 +38,9 @@ describe('Range', () => {
     );
     for (const part of ['rail', 'handle', 'track']) {
       const target = container.querySelector(`.rc-slider-${part}`);
-      fireEvent.mouseDown(target, { button, clientX: 40 });
+      const event = createEvent.mouseDown(target, { button, clientX: 40 });
+      fireEvent(target, event);
+      expect(event.defaultPrevented).toBe(false);
       fireEvent.mouseMove(document, { clientX: 50 });
       fireEvent.mouseUp(document, { button });
     }
