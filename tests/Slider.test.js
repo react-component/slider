@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { createEvent, fireEvent, render } from '@testing-library/react';
+import { act, createEvent, fireEvent, render } from '@testing-library/react';
 import { clsx } from 'clsx';
 import { KeyCode as keyCode, spyElementPrototypes } from '@rc-component/util';
 import React from 'react';
@@ -539,6 +539,30 @@ describe('Slider', () => {
       ref.current.blur();
       expect(onBlur).toHaveBeenCalled();
     });
+
+    it('blurs only the slider handle in its own document', () => {
+      const frame = document.body.appendChild(document.createElement('iframe'));
+      const doc = frame.contentDocument;
+      const container = doc.body.appendChild(doc.createElement('div'));
+      const other = doc.body.appendChild(doc.createElement('button'));
+      const ref = React.createRef();
+      const { unmount } = render(<Slider ref={ref} />, { container });
+
+      try {
+        const handle = container.querySelector('.rc-slider-handle');
+        act(() => ref.current.focus());
+        expect(doc.activeElement).toBe(handle);
+        act(() => ref.current.blur());
+        expect(doc.activeElement).not.toBe(handle);
+
+        other.focus();
+        ref.current.blur();
+        expect(doc.activeElement).toBe(other);
+      } finally {
+        unmount();
+        frame.remove();
+      }
+    });
   });
 
   it('should not be out of range when value is null', () => {
@@ -668,6 +692,20 @@ describe('Slider', () => {
     expect(container.querySelector('.rc-slider-handle').style.left).toBe('100%');
   });
 
+  it('ignores out-of-range steps when aligning with max', () => {
+    const { getByRole } = render(<Slider min={-10} max={1} step={6} value={0} />);
+    const handle = getByRole('slider');
+    expect(handle).toHaveAttribute('aria-valuenow', '1');
+    expect(handle).toHaveStyle({ left: '100%' });
+  });
+
+  it('ignores out-of-range steps when aligning with a zero mark', () => {
+    const { getByRole } = render(
+      <Slider min={-10} max={1} step={6} marks={{ 0: 'Neutral' }} value={0} />,
+    );
+    expect(getByRole('slider')).toHaveAttribute('aria-valuenow', '0');
+  });
+
   it('not show decimal', () => {
     const onChange = jest.fn();
     const { container } = render(
@@ -688,6 +726,39 @@ describe('Slider', () => {
       clientX: 20,
     });
     expect(onAfterChange).toHaveBeenCalledWith(20);
+  });
+
+  it('tracks mouse drags in the slider document and cleans up on unmount', () => {
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    const doc = frame.contentDocument;
+    const container = doc.body.appendChild(doc.createElement('div'));
+    const onChange = jest.fn();
+    const onChangeComplete = jest.fn();
+    const { unmount } = render(
+      <Slider defaultValue={50} onChange={onChange} onChangeComplete={onChangeComplete} />,
+      { container },
+    );
+    const slider = container.querySelector('.rc-slider');
+    slider.getBoundingClientRect = () => ({ width: 100, height: 100 });
+    const handle = container.querySelector('.rc-slider-handle');
+
+    try {
+      fireEvent.mouseDown(handle, { clientX: 50 });
+      fireEvent.mouseMove(document.body, { clientX: 90 });
+      expect(onChange).not.toHaveBeenCalled();
+      fireEvent.mouseMove(doc.body, { clientX: 70 });
+      fireEvent.mouseUp(doc.body);
+      expect(onChange).toHaveBeenCalledWith(70);
+      expect(onChangeComplete).toHaveBeenCalledWith(70);
+
+      fireEvent.mouseDown(handle, { clientX: 70 });
+      unmount();
+      fireEvent.mouseUp(doc.body);
+      expect(onChangeComplete).toHaveBeenCalledTimes(1);
+    } finally {
+      unmount();
+      frame.remove();
+    }
   });
 
   it('should finish dragging when a parent stops mouseup propagation', () => {

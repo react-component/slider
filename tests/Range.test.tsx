@@ -604,6 +604,62 @@ describe('Range', () => {
     test('touch', (container) => doTouchMove(container, 0, 20, 'rc-slider-track'));
   });
 
+  it('keeps decimal values aligned with step when dragging the track', () => {
+    const onChange = jest.fn();
+    const onChangeComplete = jest.fn();
+    const { container } = render(
+      <Slider
+        range={{ draggableTrack: true }}
+        min={0}
+        max={1}
+        step={0.1}
+        defaultValue={[0.1, 0.2]}
+        onChange={onChange}
+        onChangeComplete={onChangeComplete}
+      />,
+    );
+
+    doMouseMove(container, 10, 20, 'rc-slider-track');
+    expect(onChange).toHaveBeenLastCalledWith([0.2, 0.3]);
+
+    fireEvent.mouseUp(document);
+    expect(onChangeComplete).toHaveBeenCalledWith([0.2, 0.3]);
+  });
+
+  it('keeps the distance between handles when dragging the track off a mark', () => {
+    const onChange = jest.fn();
+    const { container } = render(
+      <Slider
+        range={{ draggableTrack: true }}
+        step={10}
+        marks={{ 24: '24' }}
+        defaultValue={[0, 24]}
+        onChange={onChange}
+      />,
+    );
+
+    doMouseMove(container, 0, 10, 'rc-slider-track');
+    expect(onChange).toHaveBeenLastCalledWith([10, 34]);
+  });
+
+  it('keeps values in exponent notation when dragging the track', () => {
+    const onChange = jest.fn();
+    const { container } = render(
+      <Slider
+        range={{ draggableTrack: true }}
+        min={0}
+        max={4e-7}
+        step={1e-7}
+        marks={{ [1e-7]: '1', [2e-7]: '2', [3e-7]: '3' }}
+        defaultValue={[1e-7, 2e-7]}
+        onChange={onChange}
+      />,
+    );
+
+    doMouseMove(container, 25, 50, 'rc-slider-track');
+    expect(onChange).toHaveBeenLastCalledWith([2e-7, 3e-7]);
+  });
+
   it('sets aria-orientation to default on the handle', () => {
     const { container } = render(<Slider range />);
     expect(container.getElementsByClassName('rc-slider-handle')[0]).toHaveAttribute(

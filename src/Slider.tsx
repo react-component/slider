@@ -450,7 +450,7 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
       triggerChange(cloneNextValues);
 
       if (e) {
-        (document.activeElement as HTMLElement)?.blur?.();
+        (e.currentTarget.ownerDocument.activeElement as HTMLElement)?.blur?.();
         handlesRef.current!.focus(focusIndex);
         onStartDrag(e, focusIndex, cloneNextValues);
       } else {
@@ -572,9 +572,10 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
       handlesRef.current!.focus(0);
     },
     blur: () => {
-      const { activeElement } = document;
-      if (containerRef.current?.contains(activeElement)) {
-        (activeElement as HTMLElement)?.blur();
+      const container = containerRef.current;
+      const activeElement = container?.ownerDocument.activeElement;
+      if (activeElement && container.contains(activeElement)) {
+        (activeElement as HTMLElement).blur();
       }
     },
   }));

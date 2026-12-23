@@ -32,6 +32,12 @@ export type OffsetValues = (
   values: number[];
 };
 
+export const getDecimal = (num: number) => {
+  const [base, exponent = '0'] = String(num).split('e');
+  const decimal = (base.split('.')[1] || '').length - Number(exponent);
+  return Math.min(Math.max(decimal, 0), 100);
+};
+
 /**
  * Get the effective moving range for a handle.
  * Disabled handles are treated as fixed anchors, and `pushable` is applied as the gap
@@ -156,8 +162,9 @@ export default function useOffset(
 
       // List align values
       const alignValues = markList.map<number>((mark) => mark.value);
-      if (step !== null) {
-        alignValues.push(formatStepValue(val));
+      const stepValue = formatStepValue(val);
+      if (stepValue !== null) {
+        alignValues.push(stepValue);
       }
 
       // min & max
@@ -177,7 +184,7 @@ export default function useOffset(
 
       return closeValue;
     },
-    [min, max, markList, step, formatRangeValue, formatStepValue],
+    [min, max, markList, formatRangeValue, formatStepValue],
   );
 
   // ========================== Offset ==========================

@@ -2,7 +2,7 @@ import * as React from 'react';
 import { useEvent, useLayoutEffect } from '@rc-component/util';
 import { UnstableContext } from '../context';
 import type { Direction, OnStartMove } from '../interface';
-import type { OffsetValues } from './useOffset';
+import { getDecimal, type OffsetValues } from './useOffset';
 
 /** Drag to delete offset. It's a user experience number for dragging out */
 const REMOVE_DIST = 130;
@@ -41,7 +41,7 @@ function useDrag(
 
   const mouseMoveEventRef = React.useRef<EventListener | null>(null);
   const mouseUpEventRef = React.useRef<EventListener | null>(null);
-  const touchEventTargetRef = React.useRef<EventTarget | null>(null);
+  const touchEventTargetRef = React.useRef<Element | null>(null);
 
   const { onDragStart, onDragChange } = React.useContext(UnstableContext);
 
@@ -54,11 +54,12 @@ function useDrag(
   // Clean up event
   React.useEffect(
     () => () => {
+      const doc = touchEventTargetRef.current?.ownerDocument;
       if (mouseMoveEventRef.current) {
-        document.removeEventListener('mousemove', mouseMoveEventRef.current);
+        doc?.removeEventListener('mousemove', mouseMoveEventRef.current);
       }
       if (mouseUpEventRef.current) {
-        document.removeEventListener('mouseup', mouseUpEventRef.current, true);
+        doc?.removeEventListener('mouseup', mouseUpEventRef.current, true);
       }
       if (touchEventTargetRef.current) {
         if (mouseMoveEventRef.current) {
@@ -119,7 +120,11 @@ function useDrag(
         // Use first value to revert back of valid offset (like steps marks)
         const formatStartValue = formatValue(startValue + offset);
         offset = formatStartValue - startValue;
-        const cloneCacheValues = originValues.map<number>((val) => val + offset);
+        // Cut number in case to be like 0.30000000000000004
+        const maxDecimal = Math.max(...[...originValues, formatStartValue].map(getDecimal));
+        const cloneCacheValues = originValues.map<number>((val) =>
+          Number((val + offset).toFixed(maxDecimal)),
+        );
         flushValues(cloneCacheValues);
       } else {
         // >>>> Dragging on the handle
@@ -154,6 +159,7 @@ function useDrag(
     setDraggingDelete(false);
 
     const { pageX: startX, pageY: startY } = getPosition(e);
+    const doc = e.currentTarget.ownerDocument;
 
     // We declare it here since closure can't get outer latest value
     let deleteMark = false;
@@ -224,8 +230,8 @@ function useDrag(
         event.preventDefault();
       }
 
-      document.removeEventListener('mouseup', onMouseUp, true);
-      document.removeEventListener('mousemove', onMouseMove);
+      doc.removeEventListener('mouseup', onMouseUp, true);
+      doc.removeEventListener('mousemove', onMouseMove);
       if (touchEventTargetRef.current) {
         if (mouseMoveEventRef.current) {
           touchEventTargetRef.current.removeEventListener('touchmove', mouseMoveEventRef.current);
@@ -245,8 +251,8 @@ function useDrag(
       setDraggingDelete(false);
     };
 
-    document.addEventListener('mouseup', onMouseUp, true);
-    document.addEventListener('mousemove', onMouseMove);
+    doc.addEventListener('mouseup', onMouseUp, true);
+    doc.addEventListener('mousemove', onMouseMove);
     e.currentTarget.addEventListener('touchend', onMouseUp);
     e.currentTarget.addEventListener('touchcancel', onMouseUp);
     e.currentTarget.addEventListener('touchmove', onMouseMove);
