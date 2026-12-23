@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useEvent, useLayoutEffect } from '@rc-component/util';
+import { isEqual, useEvent, useLayoutEffect } from '@rc-component/util';
 import { UnstableContext } from '../context';
 import type { Direction, OnStartMove } from '../interface';
 import { getDecimal, type OffsetValues } from './useOffset';
@@ -11,6 +11,39 @@ function getPosition(e: React.MouseEvent | React.TouchEvent | MouseEvent | Touch
   const obj = 'targetTouches' in e ? e.targetTouches[0] : e;
 
   return { pageX: obj.pageX, pageY: obj.pageY };
+}
+
+// A translated range can contain off-step values. Keep it until the scale or value changes.
+export function useTrackValues(value: number | number[] | null, scale: number[] | null) {
+  const [track, setTrack] = React.useState<{
+    scale: number[];
+    values: number[];
+    pending?: { from: typeof value; preserve: boolean };
+  } | null>(null);
+
+  let preserve = false;
+  if (track) {
+    if (!isEqual(scale, track.scale, true)) {
+      setTrack(null);
+    } else if (isEqual(value, track.values, true)) {
+      preserve = true;
+      if (track.pending) {
+        setTrack({ ...track, pending: undefined });
+      }
+    } else if (track.pending && isEqual(value, track.pending.from, true)) {
+      // A controlled parent may still be displaying the previous range.
+      preserve = track.pending.preserve;
+    } else {
+      setTrack(null);
+    }
+  }
+
+  const update = (values: number[] | null, controlled: boolean) => {
+    const pending = controlled ? { from: value, preserve } : undefined;
+    setTrack(values && scale ? { scale, values: [...values], pending } : null);
+  };
+
+  return [preserve, update] as const;
 }
 
 function useDrag(

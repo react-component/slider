@@ -596,107 +596,87 @@ describe('Range', () => {
     expect(onChangeComplete).toHaveBeenLastCalledWith([20, 44]);
   });
 
-  it('realigns a translated track only when the effective marks change', () => {
-    const slider = (marks: Record<number, string>) => (
-      <Slider range={{ draggableTrack: true }} step={10} marks={marks} defaultValue={[0, 24]} />
-    );
-    const { container, rerender, getAllByRole } = render(slider({ 24: '24' }));
+  function dragFromMark(controlled = false) {
+    const onChange = jest.fn();
+    const props = {
+      range: { draggableTrack: true },
+      step: 10,
+      marks: { 24: '24' },
+      ...(controlled ? { value: [0, 24] } : { defaultValue: [0, 24] }),
+      onChange,
+    };
+    const { container, rerender, getAllByRole } = render(<Slider {...props} />);
     doMouseMove(container, 0, 10, 'rc-slider-track');
     fireEvent.mouseUp(document);
+    return { container, rerender, handles: getAllByRole('slider'), props, onChange };
+  }
 
-    rerender(slider({ 24: 'updated label' }));
-    expect(getAllByRole('slider')[1]).toHaveAttribute('aria-valuenow', '34');
-    rerender(slider({ 35: '35' }));
-    expect(getAllByRole('slider')[1]).toHaveAttribute('aria-valuenow', '35');
-    rerender(slider({ 24: '24' }));
-    expect(getAllByRole('slider')[1]).toHaveAttribute('aria-valuenow', '30');
+  it('realigns a translated track only when the effective marks change', () => {
+    const { rerender, handles, props } = dragFromMark();
+    rerender(<Slider {...props} marks={{ 24: 'updated label' }} />);
+    expect(handles[1]).toHaveAttribute('aria-valuenow', '34');
+    rerender(<Slider {...props} marks={{ 35: '35' }} />);
+    expect(handles[1]).toHaveAttribute('aria-valuenow', '35');
+    rerender(<Slider {...props} />);
+    expect(handles[1]).toHaveAttribute('aria-valuenow', '30');
   });
 
   it('waits for a delayed controlled track update and discards replaced values', () => {
-    const onChange = jest.fn();
-    const slider = (value: number[]) => (
-      <Slider
-        range={{ draggableTrack: true }}
-        step={10}
-        marks={{ 24: '24' }}
-        value={value}
-        onChange={onChange}
-      />
-    );
-    const { container, rerender, getAllByRole } = render(slider([0, 24]));
-    doMouseMove(container, 0, 10, 'rc-slider-track');
-    fireEvent.mouseUp(document);
+    const { container, rerender, handles, props, onChange } = dragFromMark(true);
+    const slider = (value: number[]) => <Slider {...props} value={value} />;
     const [next] = onChange.mock.calls[0];
     rerender(slider([0, 24]));
-    expect(getAllByRole('slider')[1]).toHaveAttribute('aria-valuenow', '24');
+    expect(handles[1]).toHaveAttribute('aria-valuenow', '24');
     rerender(slider([...next]));
-    expect(getAllByRole('slider')[1]).toHaveAttribute('aria-valuenow', '34');
+    expect(handles[1]).toHaveAttribute('aria-valuenow', '34');
 
     doMouseMove(container, 10, 20, 'rc-slider-track');
     fireEvent.mouseUp(document);
-    expect(getAllByRole('slider')[1]).toHaveAttribute('aria-valuenow', '34');
+    expect(handles[1]).toHaveAttribute('aria-valuenow', '34');
     rerender(slider([0, 50]));
     rerender(slider([20, 44]));
-    expect(getAllByRole('slider')[1]).toHaveAttribute('aria-valuenow', '40');
+    expect(handles[1]).toHaveAttribute('aria-valuenow', '40');
   });
 
   it('keeps a disabled off-step anchor during keyboard and rail changes', () => {
-    const onChange = jest.fn();
-    const slider = (disabled: boolean) => (
-      <Slider
-        range={{ draggableTrack: true }}
-        step={10}
-        marks={{ 24: '24' }}
-        defaultValue={[0, 24]}
-        disabled={[false, disabled]}
-        onChange={onChange}
-      />
-    );
-    const { container, rerender, getAllByRole } = render(slider(false));
-    doMouseMove(container, 0, 10, 'rc-slider-track');
-    fireEvent.mouseUp(document);
-    rerender(slider(true));
-    fireEvent.keyDown(getAllByRole('slider')[0], { keyCode: keyCode.RIGHT });
+    const { container, rerender, handles, props, onChange } = dragFromMark();
+    rerender(<Slider {...props} disabled={[false, true]} />);
+    fireEvent.keyDown(handles[0], { keyCode: keyCode.RIGHT });
     expect(onChange).toHaveBeenLastCalledWith([20, 34]);
-    expect(getAllByRole('slider')[1]).toHaveAttribute('aria-valuenow', '34');
+    expect(handles[1]).toHaveAttribute('aria-valuenow', '34');
     doMouseDown(container, 24, 'rc-slider', true);
     fireEvent.mouseUp(document);
     expect(onChange).toHaveBeenLastCalledWith([24, 34]);
-    expect(getAllByRole('slider')[1]).toHaveAttribute('aria-valuenow', '34');
+    expect(handles[1]).toHaveAttribute('aria-valuenow', '34');
 
-    fireEvent.keyDown(getAllByRole('slider')[0], { keyCode: keyCode.END });
+    fireEvent.keyDown(handles[0], { keyCode: keyCode.END });
     expect(onChange).toHaveBeenLastCalledWith([34, 34]);
   });
 
   it('keeps the controlled track within bounds after snapping', () => {
     const onChange = jest.fn();
     const onChangeComplete = jest.fn();
-    const Demo = ({ step }: { step: number }) => {
-      const [value, setValue] = React.useState([0, 10]);
-      return (
-        <Slider
-          range={{ draggableTrack: true }}
-          max={25}
-          step={step}
-          value={value}
-          onChange={(next) => {
-            onChange(next);
-            setValue([...(next as number[])]);
-          }}
-          onChangeComplete={onChangeComplete}
-        />
-      );
-    };
-    const { container, rerender, getAllByRole } = render(<Demo step={10} />);
+    const slider = (value: number[], step = 10) => (
+      <Slider
+        range={{ draggableTrack: true }}
+        max={25}
+        step={step}
+        value={value}
+        onChange={onChange}
+        onChangeComplete={onChangeComplete}
+      />
+    );
+    const { container, rerender, getAllByRole } = render(slider([0, 10]));
 
     doMouseMove(container, 0, 60, 'rc-slider-track');
+    rerender(slider([15, 25]));
     fireEvent.mouseUp(document);
     expect(onChange).toHaveBeenLastCalledWith([15, 25]);
     expect(onChangeComplete).toHaveBeenCalledWith([15, 25]);
 
-    rerender(<Demo step={4} />);
+    rerender(slider([15, 25], 4));
     expect(getAllByRole('slider')[0]).toHaveAttribute('aria-valuenow', '16');
-    rerender(<Demo step={10} />);
+    rerender(slider([15, 25]));
     expect(getAllByRole('slider')[0]).toHaveAttribute('aria-valuenow', '20');
   });
 

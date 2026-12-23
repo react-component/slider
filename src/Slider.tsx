@@ -13,10 +13,9 @@ import Steps from './Steps';
 import Tracks from './Tracks';
 import SliderContext, { type SliderContextProps } from './context';
 import useDisabled from './hooks/useDisabled';
-import useDrag from './hooks/useDrag';
+import useDrag, { useTrackValues } from './hooks/useDrag';
 import useOffset, { getClosestEnabledHandleIndex } from './hooks/useOffset';
 import useRange from './hooks/useRange';
-import useTrackDrag from './hooks/useTrackDrag';
 import type {
   AriaValueFormat,
   Direction,
@@ -262,14 +261,11 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
   );
 
   // ============================ Values ============================
-  const [preserveTrack, updateTrack] = useTrackDrag(
-    value,
+  const [preserveTrack, updateTrack] = useTrackValues(
     mergedValue,
-    rangeDraggableTrack,
-    mergedMin,
-    mergedMax,
-    mergedStep,
-    markList,
+    rangeDraggableTrack && mergedStep !== null
+      ? [mergedMin, mergedMax, mergedStep, ...markList.map((mark) => mark.value)]
+      : null,
   );
 
   const rawValues = React.useMemo(() => {
@@ -328,14 +324,9 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
     // Order first
     const cloneNextValues = [...nextValues].sort((a, b) => a - b);
 
-    // An off-step handle fixed after a track drag must remain an anchor.
-    const keepAnchor =
-      preserveTrack &&
-      rawValues.some(
-        (val, index) =>
-          isHandleDisabled(index) && cloneNextValues[index] === val && formatValue(val) !== val,
-      );
-    updateTrack(cloneNextValues, fromTrack || keepAnchor);
+    // A disabled handle can be fixed at an off-step position after a track drag.
+    const keepTrack = fromTrack || (preserveTrack && hasDisabledHandle);
+    updateTrack(keepTrack ? cloneNextValues : null, value !== undefined);
 
     // Trigger event if needed
     if (onChange && !isEqual(cloneNextValues, rawValues, true)) {
