@@ -41,7 +41,7 @@ function useDrag(
 
   const mouseMoveEventRef = React.useRef<EventListener | null>(null);
   const mouseUpEventRef = React.useRef<EventListener | null>(null);
-  const touchEventTargetRef = React.useRef<EventTarget | null>(null);
+  const touchEventTargetRef = React.useRef<Element | null>(null);
 
   const { onDragStart, onDragChange } = React.useContext(UnstableContext);
 
@@ -54,11 +54,12 @@ function useDrag(
   // Clean up event
   React.useEffect(
     () => () => {
+      const doc = touchEventTargetRef.current?.ownerDocument;
       if (mouseMoveEventRef.current) {
-        document.removeEventListener('mousemove', mouseMoveEventRef.current);
+        doc?.removeEventListener('mousemove', mouseMoveEventRef.current);
       }
       if (mouseUpEventRef.current) {
-        document.removeEventListener('mouseup', mouseUpEventRef.current, true);
+        doc?.removeEventListener('mouseup', mouseUpEventRef.current, true);
       }
       if (touchEventTargetRef.current) {
         if (mouseMoveEventRef.current) {
@@ -154,6 +155,7 @@ function useDrag(
     setDraggingDelete(false);
 
     const { pageX: startX, pageY: startY } = getPosition(e);
+    const doc = e.currentTarget.ownerDocument;
 
     // We declare it here since closure can't get outer latest value
     let deleteMark = false;
@@ -224,8 +226,8 @@ function useDrag(
         event.preventDefault();
       }
 
-      document.removeEventListener('mouseup', onMouseUp, true);
-      document.removeEventListener('mousemove', onMouseMove);
+      doc.removeEventListener('mouseup', onMouseUp, true);
+      doc.removeEventListener('mousemove', onMouseMove);
       if (touchEventTargetRef.current) {
         if (mouseMoveEventRef.current) {
           touchEventTargetRef.current.removeEventListener('touchmove', mouseMoveEventRef.current);
@@ -245,8 +247,8 @@ function useDrag(
       setDraggingDelete(false);
     };
 
-    document.addEventListener('mouseup', onMouseUp, true);
-    document.addEventListener('mousemove', onMouseMove);
+    doc.addEventListener('mouseup', onMouseUp, true);
+    doc.addEventListener('mousemove', onMouseMove);
     e.currentTarget.addEventListener('touchend', onMouseUp);
     e.currentTarget.addEventListener('touchcancel', onMouseUp);
     e.currentTarget.addEventListener('touchmove', onMouseMove);

@@ -441,7 +441,7 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
       triggerChange(cloneNextValues);
 
       if (e) {
-        (document.activeElement as HTMLElement)?.blur?.();
+        (e.currentTarget.ownerDocument.activeElement as HTMLElement)?.blur?.();
         handlesRef.current!.focus(focusIndex);
         onStartDrag(e, focusIndex, cloneNextValues);
       } else {
