@@ -572,18 +572,60 @@ describe('Range', () => {
 
   it('keeps the distance between handles when dragging the track off a mark', () => {
     const onChange = jest.fn();
-    const { container } = render(
+    const onChangeComplete = jest.fn();
+    const { container, getAllByRole } = render(
       <Slider
         range={{ draggableTrack: true }}
         step={10}
         marks={{ 24: '24' }}
         defaultValue={[0, 24]}
         onChange={onChange}
+        onChangeComplete={onChangeComplete}
       />,
     );
 
     doMouseMove(container, 0, 10, 'rc-slider-track');
     expect(onChange).toHaveBeenLastCalledWith([10, 34]);
+
+    fireEvent.mouseUp(document);
+    expect(onChangeComplete).toHaveBeenCalledWith([10, 34]);
+    expect(getAllByRole('slider')[1]).toHaveAttribute('aria-valuenow', '34');
+
+    doMouseMove(container, 10, 20, 'rc-slider-track');
+    fireEvent.mouseUp(document);
+    expect(onChangeComplete).toHaveBeenLastCalledWith([20, 44]);
+  });
+
+  it('keeps the controlled track within bounds after snapping', () => {
+    const onChange = jest.fn();
+    const onChangeComplete = jest.fn();
+    const Demo = ({ step }: { step: number }) => {
+      const [value, setValue] = React.useState([0, 10]);
+      return (
+        <Slider
+          range={{ draggableTrack: true }}
+          max={25}
+          step={step}
+          value={value}
+          onChange={(next) => {
+            onChange(next);
+            setValue([...(next as number[])]);
+          }}
+          onChangeComplete={onChangeComplete}
+        />
+      );
+    };
+    const { container, rerender, getAllByRole } = render(<Demo step={10} />);
+
+    doMouseMove(container, 0, 60, 'rc-slider-track');
+    fireEvent.mouseUp(document);
+    expect(onChange).toHaveBeenLastCalledWith([15, 25]);
+    expect(onChangeComplete).toHaveBeenCalledWith([15, 25]);
+
+    rerender(<Demo step={4} />);
+    expect(getAllByRole('slider')[0]).toHaveAttribute('aria-valuenow', '16');
+    rerender(<Demo step={10} />);
+    expect(getAllByRole('slider')[0]).toHaveAttribute('aria-valuenow', '20');
   });
 
   it('keeps values in exponent notation when dragging the track', () => {

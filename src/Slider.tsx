@@ -261,6 +261,28 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
   );
 
   // ============================ Values ============================
+  const [trackDrag, setTrackDrag] = React.useState<{
+    values: number[];
+    min: number;
+    max: number;
+    step: number | null;
+  } | null>(null);
+
+  // A controlled slider can echo a copy of the emitted values or replace them.
+  const preserveTrack =
+    trackDrag &&
+    rangeDraggableTrack &&
+    trackDrag.min === mergedMin &&
+    trackDrag.max === mergedMax &&
+    trackDrag.step === mergedStep &&
+    isEqual(mergedValue, trackDrag.values, true);
+
+  React.useEffect(() => {
+    if (trackDrag && !preserveTrack) {
+      setTrackDrag(null);
+    }
+  }, [trackDrag, preserveTrack]);
+
   const rawValues = React.useMemo(() => {
     const valueList =
       mergedValue === null || mergedValue === undefined
@@ -289,13 +311,18 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
       returnValues.sort((a, b) => a - b);
     }
 
+    // The track already snapped as a unit. Snapping each handle again changes its width.
+    if (preserveTrack && returnValues.length === trackDrag.values.length) {
+      return returnValues;
+    }
+
     // Align in range
     returnValues.forEach((val, index) => {
       returnValues[index] = formatValue(val);
     });
 
     return returnValues;
-  }, [mergedValue, rangeEnabled, mergedMin, count, formatValue]);
+  }, [mergedValue, rangeEnabled, mergedMin, count, formatValue, preserveTrack, trackDrag]);
 
   const [disabled, hasDisabledHandle] = React.useMemo(
     () => getDisabledState(rawValues),
@@ -308,9 +335,15 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
   const getTriggerValue = (triggerValues: number[]) =>
     rangeEnabled ? triggerValues : triggerValues[0];
 
-  const triggerChange = useEvent((nextValues: number[]) => {
+  const triggerChange = useEvent((nextValues: number[], fromTrack = false) => {
     // Order first
     const cloneNextValues = [...nextValues].sort((a, b) => a - b);
+
+    setTrackDrag(
+      fromTrack
+        ? { values: [...cloneNextValues], min: mergedMin, max: mergedMax, step: mergedStep }
+        : null,
+    );
 
     // Trigger event if needed
     if (onChange && !isEqual(cloneNextValues, rawValues, true)) {

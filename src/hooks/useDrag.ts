@@ -20,7 +20,7 @@ function useDrag(
   min: number,
   max: number,
   formatValue: (value: number) => number,
-  triggerChange: (values: number[]) => void,
+  triggerChange: (values: number[], fromTrack: boolean) => void,
   finishChange: (draggingDelete: boolean) => void,
   offsetValues: OffsetValues,
   editable: boolean,
@@ -84,7 +84,7 @@ function useDrag(
     if (deleteMark) {
       changeValues = nextValues.filter((_, i) => i !== draggingIndex);
     }
-    triggerChange(changeValues);
+    triggerChange(changeValues, draggingIndex === -1);
 
     // Optional callback for drag change (not used in current implementation)
     if (onDragChange) {
@@ -118,9 +118,13 @@ function useDrag(
 
         // Use first value to revert back of valid offset (like steps marks)
         const formatStartValue = formatValue(startValue + offset);
-        offset = formatStartValue - startValue;
+        // Snapping the first handle can push the last one past max.
+        const atEnd = formatStartValue - startValue > maxEndOffset;
+        offset = atEnd ? maxEndOffset : formatStartValue - startValue;
         // Cut number in case to be like 0.30000000000000004
-        const maxDecimal = Math.max(...[...originValues, formatStartValue].map(getDecimal));
+        const maxDecimal = Math.max(
+          ...[...originValues, atEnd ? max : formatStartValue].map(getDecimal),
+        );
         const cloneCacheValues = originValues.map<number>((val) =>
           Number((val + offset).toFixed(maxDecimal)),
         );
