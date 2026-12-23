@@ -148,8 +148,9 @@ export default function useOffset(
 
       // List align values
       const alignValues = markList.map<number>((mark) => mark.value);
-      if (step !== null) {
-        alignValues.push(formatStepValue(val));
+      const stepValue = formatStepValue(val);
+      if (stepValue !== null) {
+        alignValues.push(stepValue);
       }
 
       // min & max
@@ -169,7 +170,7 @@ export default function useOffset(
 
       return closeValue;
     },
-    [min, max, markList, step, formatRangeValue, formatStepValue],
+    [min, max, markList, formatRangeValue, formatStepValue],
   );
 
   // ========================== Offset ==========================
