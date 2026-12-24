@@ -114,6 +114,53 @@ describe('Range', () => {
     fireEvent(container.getElementsByClassName(element)[0], touchMove);
   }
 
+  it.each(['same', 'other'])('keeps the first touch when a second hits the %s handle', (part) => {
+    const onBeforeChange = jest.fn();
+    const onChange = jest.fn();
+    const onChangeComplete = jest.fn();
+    const { container } = render(
+      <Slider
+        range
+        defaultValue={[20, 60]}
+        onBeforeChange={onBeforeChange}
+        onChange={onChange}
+        onChangeComplete={onChangeComplete}
+      />,
+    );
+    const handles = container.querySelectorAll('.rc-slider-handle');
+    const first = { identifier: 0, pageX: 20, pageY: 0 };
+    const second = { identifier: 1, pageX: 60, pageY: 0 };
+    const same = part === 'same';
+    const target = handles[same ? 0 : 1];
+    fireEvent.touchStart(handles[0], { touches: [first], targetTouches: [first] });
+    fireEvent.touchStart(target, {
+      touches: [first, second],
+      targetTouches: same ? [first, second] : [second],
+    });
+
+    const moved = { ...first, pageX: 30 };
+    fireEvent.touchMove(handles[0], {
+      touches: [second, moved],
+      targetTouches: same ? [second, moved] : [moved],
+    });
+    fireEvent.touchEnd(target, {
+      changedTouches: [second],
+      targetTouches: same ? [moved] : [],
+      touches: [moved],
+    });
+    expect(onBeforeChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith([30, 60]);
+    expect(onChangeComplete).not.toHaveBeenCalled();
+
+    fireEvent.touchEnd(handles[0], { changedTouches: [moved] });
+    expect(onChangeComplete).toHaveBeenCalledTimes(1);
+    expect(onChangeComplete).toHaveBeenCalledWith([30, 60]);
+    fireEvent.mouseMove(document, { clientX: 90 });
+    fireEvent.mouseUp(document);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChangeComplete).toHaveBeenCalledTimes(1);
+  });
+
   it('prevents the native default action when a touch drag ends', () => {
     const onChangeComplete = jest.fn();
     const { container } = render(

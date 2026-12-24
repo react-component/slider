@@ -532,9 +532,9 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
     if ('button' in e && e.button !== 0) {
       return;
     }
-    onStartDrag(e, valueIndex);
-
-    onBeforeChange?.(getTriggerValue(rawValues));
+    if (onStartDrag(e, valueIndex)) {
+      onBeforeChange?.(getTriggerValue(rawValues));
+    }
   });
 
   // Auto focus for updated handle

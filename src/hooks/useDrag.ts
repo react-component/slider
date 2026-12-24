@@ -7,10 +7,15 @@ import { getDecimal, type OffsetValues } from './useOffset';
 /** Drag to delete offset. It's a user experience number for dragging out */
 const REMOVE_DIST = 130;
 
-function getPosition(e: React.MouseEvent | React.TouchEvent | MouseEvent | TouchEvent) {
-  const obj = 'targetTouches' in e ? e.targetTouches[0] : e;
+type StartDrag = (...args: Parameters<OnStartMove>) => boolean;
 
-  return { pageX: obj.pageX, pageY: obj.pageY };
+function findTouch(touches: TouchList, id: number) {
+  for (let i = 0; i < touches.length; i += 1) {
+    if (touches[i].identifier === id) {
+      return touches[i];
+    }
+  }
+  return undefined;
 }
 
 function useDrag(
@@ -31,7 +36,7 @@ function useDrag(
   draggingValue: number,
   draggingDelete: boolean,
   returnValues: number[],
-  onStartMove: OnStartMove,
+  onStartMove: StartDrag,
 ] {
   const [draggingValue, setDraggingValue] = React.useState<number>(null!);
   const [draggingIndex, setDraggingIndex] = React.useState(-1);
@@ -141,13 +146,18 @@ function useDrag(
     },
   );
 
-  const onStartMove: OnStartMove = (e, valueIndex, startValues?: number[]) => {
+  const onStartMove: StartDrag = (e, valueIndex, startValues?: number[]) => {
     e.stopPropagation();
+
+    // A second finger must not replace the active handle or its listeners.
+    if ('targetTouches' in e && touchEventTargetRef.current) {
+      return false;
+    }
 
     const initialValues = startValues || rawValues;
     // Defensive: should not happen as Handle.tsx blocks this when handle is disabled
     if (isHandleDisabled(valueIndex)) {
-      return;
+      return false;
     }
 
     const originValue = initialValues[valueIndex];
@@ -158,7 +168,9 @@ function useDrag(
     setCacheValues(initialValues);
     setDraggingDelete(false);
 
-    const { pageX: startX, pageY: startY } = getPosition(e);
+    const start = 'targetTouches' in e ? e.targetTouches[0] : e;
+    const touchId = 'identifier' in start ? start.identifier : undefined;
+    const { pageX: startX, pageY: startY } = start;
     const doc = e.currentTarget.ownerDocument;
 
     // We declare it here since closure can't get outer latest value
@@ -185,7 +197,12 @@ function useDrag(
         event.preventDefault();
       }
 
-      const { pageX: moveX, pageY: moveY } = getPosition(event as MouseEvent | TouchEvent);
+      const move = event as MouseEvent | TouchEvent;
+      const point = 'targetTouches' in move ? findTouch(move.targetTouches, touchId) : move;
+      if (!point) {
+        return;
+      }
+      const { pageX: moveX, pageY: moveY } = point;
       const offsetX = moveX - startX;
       const offsetY = moveY - startY;
 
@@ -226,6 +243,11 @@ function useDrag(
 
     // End
     const onMouseUp: EventListener = (event) => {
+      const remaining = (event as TouchEvent).targetTouches;
+      if (remaining && findTouch(remaining, touchId)) {
+        return;
+      }
+
       if (event.type === 'touchend' && event.cancelable) {
         event.preventDefault();
       }
@@ -259,6 +281,7 @@ function useDrag(
     mouseMoveEventRef.current = onMouseMove;
     mouseUpEventRef.current = onMouseUp;
     touchEventTargetRef.current = e.currentTarget;
+    return true;
   };
 
   // Only return cache value when it mapping with rawValues
