@@ -161,6 +161,37 @@ describe('Range', () => {
     expect(onChangeComplete).toHaveBeenCalledTimes(1);
   });
 
+  it.each(['handle', 'rail'])('ignores mouse events on the %s during a touch drag', (part) => {
+    const onBeforeChange = jest.fn();
+    const onChange = jest.fn();
+    const onChangeComplete = jest.fn();
+    const { container } = render(
+      <Slider
+        range
+        defaultValue={[20, 60]}
+        onBeforeChange={onBeforeChange}
+        onChange={onChange}
+        onChangeComplete={onChangeComplete}
+      />,
+    );
+    const handle = container.querySelector('.rc-slider-handle');
+    const first = { identifier: 0, pageX: 20, pageY: 0 };
+    const moved = { ...first, pageX: 35 };
+    fireEvent.touchStart(handle, { touches: [first], targetTouches: [first] });
+    fireEvent.mouseDown(container.querySelector(`.rc-slider-${part}`), { clientX: 25 });
+    fireEvent.mouseMove(document, { clientX: 45 });
+    fireEvent.mouseUp(document);
+    expect(onBeforeChange).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onChangeComplete).not.toHaveBeenCalled();
+
+    fireEvent.touchMove(handle, { touches: [moved], targetTouches: [moved] });
+    fireEvent.touchEnd(handle, { changedTouches: [moved] });
+    fireEvent.mouseUp(document);
+    expect(onChangeComplete).toHaveBeenCalledTimes(1);
+    expect(onChangeComplete).toHaveBeenCalledWith([35, 60]);
+  });
+
   it('keeps tracking the handle after a touch on its child ends', () => {
     const onChangeComplete = jest.fn();
     const { container } = render(
@@ -198,8 +229,10 @@ describe('Range', () => {
     const handle = container.querySelector('.rc-slider-handle');
     const first = { identifier: 0, pageX: 20, pageY: 0 };
     fireEvent.touchStart(handle, { touches: [first], targetTouches: [first] });
+    expect(handle).toHaveClass('rc-slider-handle-dragging');
     rerender(slider('hidden'));
     rerender(slider('visible'));
+    expect(handle).not.toHaveClass('rc-slider-handle-dragging');
 
     const next = { ...first, identifier: 1 };
     const moved = { ...next, pageX: 40 };
