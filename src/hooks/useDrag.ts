@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useEvent, useLayoutEffect } from '@rc-component/util';
+import { isEqual, useEvent, useLayoutEffect } from '@rc-component/util';
 import { UnstableContext } from '../context';
 import type { Direction, OnStartMove } from '../interface';
 import { getDecimal, type OffsetValues } from './useOffset';
@@ -65,6 +65,8 @@ function useDrag(
   }, []);
 
   React.useEffect(() => cancelDrag, [cancelDrag]);
+
+  const hasChanged = useEvent((start: number[]) => !isEqual(start, rawValues, true));
 
   const flushValues = (nextValues: number[], nextValue?: number, deleteMark?: boolean) => {
     // Perf: Only update state when value changed
@@ -253,13 +255,21 @@ function useDrag(
       setDraggingDelete(false);
     };
 
+    const onWindowBlur = () => {
+      cancelDrag();
+      // Compare committed values: movement within a step can leave them unchanged.
+      if (hasChanged(rawValues)) {
+        finishChange(deleteMark);
+      }
+    };
+
     if (touch) {
       target.addEventListener('touchend', onMouseUp);
       target.addEventListener('touchcancel', onMouseUp);
       target.addEventListener('touchmove', onMouseMove);
     } else {
       // The release may happen in another window.
-      doc.defaultView?.addEventListener('blur', cancelDrag);
+      doc.defaultView?.addEventListener('blur', onWindowBlur);
       doc.addEventListener('mouseup', onMouseUp, true);
       doc.addEventListener('mousemove', onMouseMove);
     }
@@ -269,7 +279,7 @@ function useDrag(
         target.removeEventListener('touchmove', onMouseMove);
         target.removeEventListener('touchend', onMouseUp);
         target.removeEventListener('touchcancel', onMouseUp);
-        doc.defaultView?.removeEventListener('blur', cancelDrag);
+        doc.defaultView?.removeEventListener('blur', onWindowBlur);
         doc.removeEventListener('mouseup', onMouseUp, true);
         doc.removeEventListener('mousemove', onMouseMove);
         activeDrag.current = null;

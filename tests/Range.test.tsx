@@ -209,6 +209,24 @@ describe('Range', () => {
     expect(onChangeComplete.mock.calls).toEqual([[20], [45]]);
   });
 
+  it.each([
+    { move: 40, completed: [40] },
+    { move: 21, completed: [] },
+  ])('finishes only a changed mouse drag on blur ($move)', ({ move, completed }) => {
+    const onChangeComplete = jest.fn();
+    const { container } = render(
+      <Slider defaultValue={20} step={10} onChangeComplete={onChangeComplete} />,
+    );
+    const handle = container.querySelector('.rc-slider-handle');
+    fireEvent.mouseDown(handle, { clientX: 20 });
+    fireEvent.mouseMove(document, { clientX: move });
+    fireEvent.blur(window);
+    expect(onChangeComplete.mock.calls.flat()).toEqual(completed);
+    fireEvent.mouseUp(document);
+    fireEvent.blur(window);
+    expect(onChangeComplete.mock.calls.flat()).toEqual(completed);
+  });
+
   it('allows touch after the mouse drag loses its window', () => {
     const onChangeComplete = jest.fn();
     const { container } = render(<Slider defaultValue={20} onChangeComplete={onChangeComplete} />);
