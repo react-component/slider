@@ -75,6 +75,9 @@ function useDrag(
           touchEventTargetRef.current.removeEventListener('touchcancel', mouseUpEventRef.current);
         }
       }
+      mouseMoveEventRef.current = null;
+      mouseUpEventRef.current = null;
+      touchEventTargetRef.current = null;
     },
     [],
   );
@@ -243,7 +246,8 @@ function useDrag(
 
     // End
     const onMouseUp: EventListener = (event) => {
-      const remaining = (event as TouchEvent).targetTouches;
+      // A touch ending on a handle child can bubble here with a different target.
+      const remaining = (event as TouchEvent).touches;
       if (remaining && findTouch(remaining, touchId)) {
         return;
       }

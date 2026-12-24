@@ -161,6 +161,55 @@ describe('Range', () => {
     expect(onChangeComplete).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps tracking the handle after a touch on its child ends', () => {
+    const onChangeComplete = jest.fn();
+    const { container } = render(
+      <Slider
+        range
+        defaultValue={[20, 60]}
+        handleRender={(node) => React.cloneElement(node, null, <span />)}
+        onChangeComplete={onChangeComplete}
+      />,
+    );
+    const handle = container.querySelector('.rc-slider-handle');
+    const child = handle.querySelector('span');
+    const first = { identifier: 0, pageX: 20, pageY: 0 };
+    const second = { identifier: 1, pageX: 25, pageY: 0 };
+    fireEvent.touchStart(handle, { touches: [first], targetTouches: [first] });
+    fireEvent.touchStart(child, { touches: [first, second], targetTouches: [second] });
+    fireEvent.touchEnd(child, { touches: [first], targetTouches: [], changedTouches: [second] });
+    expect(onChangeComplete).not.toHaveBeenCalled();
+
+    const moved = { ...first, pageX: 35 };
+    fireEvent.touchMove(handle, { touches: [moved], targetTouches: [moved] });
+    fireEvent.touchEnd(handle, { changedTouches: [moved] });
+    expect(onChangeComplete).toHaveBeenCalledTimes(1);
+    expect(onChangeComplete).toHaveBeenCalledWith([35, 60]);
+  });
+
+  it('accepts a new touch after hiding an active drag in Activity', () => {
+    const onChangeComplete = jest.fn();
+    const slider = (mode: 'visible' | 'hidden') => (
+      <React.Activity mode={mode}>
+        <Slider range defaultValue={[20, 60]} onChangeComplete={onChangeComplete} />
+      </React.Activity>
+    );
+    const { container, rerender } = render(slider('visible'));
+    const handle = container.querySelector('.rc-slider-handle');
+    const first = { identifier: 0, pageX: 20, pageY: 0 };
+    fireEvent.touchStart(handle, { touches: [first], targetTouches: [first] });
+    rerender(slider('hidden'));
+    rerender(slider('visible'));
+
+    const next = { ...first, identifier: 1 };
+    const moved = { ...next, pageX: 40 };
+    fireEvent.touchStart(handle, { touches: [next], targetTouches: [next] });
+    fireEvent.touchMove(handle, { touches: [moved], targetTouches: [moved] });
+    fireEvent.touchEnd(handle, { changedTouches: [moved] });
+    expect(onChangeComplete).toHaveBeenCalledTimes(1);
+    expect(onChangeComplete).toHaveBeenCalledWith([40, 60]);
+  });
+
   it('prevents the native default action when a touch drag ends', () => {
     const onChangeComplete = jest.fn();
     const { container } = render(
