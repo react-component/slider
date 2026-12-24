@@ -13,7 +13,7 @@ import Steps from './Steps';
 import Tracks from './Tracks';
 import SliderContext, { type SliderContextProps } from './context';
 import useDisabled from './hooks/useDisabled';
-import useDrag from './hooks/useDrag';
+import useDrag, { useTrackValues } from './hooks/useDrag';
 import useOffset, { getClosestEnabledHandleIndex } from './hooks/useOffset';
 import useRange from './hooks/useRange';
 import type {
@@ -261,6 +261,13 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
   );
 
   // ============================ Values ============================
+  const [preserveTrack, updateTrack] = useTrackValues(
+    mergedValue,
+    rangeDraggableTrack && mergedStep !== null
+      ? [mergedMin, mergedMax, mergedStep, ...markList.map((mark) => mark.value)]
+      : null,
+  );
+
   const rawValues = React.useMemo(() => {
     const valueList =
       mergedValue === null || mergedValue === undefined
@@ -289,13 +296,18 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
       returnValues.sort((a, b) => a - b);
     }
 
+    // The track already snapped as a unit. Snapping each handle again changes its width.
+    if (preserveTrack && returnValues.length === valueList.length) {
+      return returnValues;
+    }
+
     // Align in range
     returnValues.forEach((val, index) => {
       returnValues[index] = formatValue(val);
     });
 
     return returnValues;
-  }, [mergedValue, rangeEnabled, mergedMin, count, formatValue]);
+  }, [mergedValue, rangeEnabled, mergedMin, count, formatValue, preserveTrack]);
 
   const [disabled, hasDisabledHandle] = React.useMemo(
     () => getDisabledState(rawValues),
@@ -308,9 +320,13 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
   const getTriggerValue = (triggerValues: number[]) =>
     rangeEnabled ? triggerValues : triggerValues[0];
 
-  const triggerChange = useEvent((nextValues: number[]) => {
+  const triggerChange = useEvent((nextValues: number[], fromTrack = false) => {
     // Order first
     const cloneNextValues = [...nextValues].sort((a, b) => a - b);
+
+    // A disabled handle can be fixed at an off-step position after a track drag.
+    const keepTrack = fromTrack || (preserveTrack && hasDisabledHandle);
+    updateTrack(keepTrack ? cloneNextValues : null, value !== undefined);
 
     // Trigger event if needed
     if (onChange && !isEqual(cloneNextValues, rawValues, true)) {

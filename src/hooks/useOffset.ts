@@ -287,7 +287,9 @@ export default function useOffset(
 
   // Values
   const offsetValues: OffsetValues = (values, offset, valueIndex, mode = 'unit') => {
-    const nextValues = values.map<number>(formatValue);
+    const nextValues = values.map<number>((val, index) =>
+      isHandleDisabled(index) ? val : formatValue(val),
+    );
     const originValue = nextValues[valueIndex];
 
     const [minBound, maxBound] = getDisabledBoundaryValues(
