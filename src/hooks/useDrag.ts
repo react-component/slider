@@ -162,8 +162,9 @@ function useDrag(
     const start = 'targetTouches' in e ? e.targetTouches[0] : e;
     const touchId = 'identifier' in start ? start.identifier : undefined;
     const { pageX: startX, pageY: startY } = start;
-    const target = e.currentTarget;
-    const doc = target.ownerDocument;
+    // Touch events stay on the original node, even if handleRender removes it.
+    const target = touch ? e.target : e.currentTarget;
+    const doc = e.currentTarget.ownerDocument;
 
     // We declare it here since closure can't get outer latest value
     let deleteMark = false;

@@ -218,6 +218,32 @@ describe('Range', () => {
     expect(onChangeComplete).toHaveBeenCalledWith([35, 60]);
   });
 
+  it('finishes a touch even when handleRender removes the pressed child', () => {
+    const onChangeComplete = jest.fn();
+    const { container } = render(
+      <Slider
+        defaultValue={20}
+        handleRender={(node, info) =>
+          React.cloneElement(node, null, info.dragging ? null : <span />)
+        }
+        onChangeComplete={onChangeComplete}
+      />,
+    );
+    const handle = container.querySelector('.rc-slider-handle');
+    const child = handle.querySelector('span');
+    const first = { identifier: 0, pageX: 20, pageY: 0 };
+    fireEvent.touchStart(child, { touches: [first], targetTouches: [first] });
+    expect(child.isConnected).toBe(false);
+    fireEvent.touchEnd(child, { changedTouches: [first] });
+    expect(onChangeComplete).toHaveBeenCalledTimes(1);
+    expect(handle).not.toHaveClass('rc-slider-handle-dragging');
+
+    const next = handle.querySelector('span');
+    fireEvent.touchStart(next, { touches: [first], targetTouches: [first] });
+    fireEvent.touchCancel(next, { changedTouches: [first] });
+    expect(onChangeComplete).toHaveBeenCalledTimes(2);
+  });
+
   it('accepts a new touch after hiding an active drag in Activity', () => {
     const onChangeComplete = jest.fn();
     const slider = (mode: 'visible' | 'hidden') => (
