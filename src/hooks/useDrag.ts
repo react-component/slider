@@ -56,16 +56,15 @@ function useDrag(
     }
   }, [rawValues, draggingIndex]);
 
-  React.useEffect(
-    () => () => {
-      if (activeDrag.current) {
-        activeDrag.current.clear();
-        setDraggingIndex(-1);
-        setDraggingDelete(false);
-      }
-    },
-    [],
-  );
+  const cancelDrag = React.useCallback(() => {
+    if (activeDrag.current) {
+      activeDrag.current.clear();
+      setDraggingIndex(-1);
+      setDraggingDelete(false);
+    }
+  }, []);
+
+  React.useEffect(() => cancelDrag, [cancelDrag]);
 
   const flushValues = (nextValues: number[], nextValue?: number, deleteMark?: boolean) => {
     // Perf: Only update state when value changed
@@ -159,7 +158,8 @@ function useDrag(
     setCacheValues(initialValues);
     setDraggingDelete(false);
 
-    const start = 'targetTouches' in e ? e.targetTouches[0] : e;
+    // An earlier, ignored finger may still be first in targetTouches.
+    const start = 'targetTouches' in e ? (e.changedTouches[0] ?? e.targetTouches[0]) : e;
     const touchId = 'identifier' in start ? start.identifier : undefined;
     const { pageX: startX, pageY: startY } = start;
     // Touch events stay on the original node, even if handleRender removes it.
@@ -258,6 +258,8 @@ function useDrag(
       target.addEventListener('touchcancel', onMouseUp);
       target.addEventListener('touchmove', onMouseMove);
     } else {
+      // The release may happen in another window.
+      doc.defaultView?.addEventListener('blur', cancelDrag);
       doc.addEventListener('mouseup', onMouseUp, true);
       doc.addEventListener('mousemove', onMouseMove);
     }
@@ -267,6 +269,7 @@ function useDrag(
         target.removeEventListener('touchmove', onMouseMove);
         target.removeEventListener('touchend', onMouseUp);
         target.removeEventListener('touchcancel', onMouseUp);
+        doc.defaultView?.removeEventListener('blur', cancelDrag);
         doc.removeEventListener('mouseup', onMouseUp, true);
         doc.removeEventListener('mousemove', onMouseMove);
         activeDrag.current = null;

@@ -192,6 +192,39 @@ describe('Range', () => {
     expect(onChangeComplete).toHaveBeenCalledWith([35, 60]);
   });
 
+  it('tracks the newly pressed finger when a rejected touch stays on the handle', () => {
+    const onChangeComplete = jest.fn();
+    const { container } = render(<Slider defaultValue={20} onChangeComplete={onChangeComplete} />);
+    const handle = container.querySelector('.rc-slider-handle');
+    const first = { identifier: 0, pageX: 20, pageY: 0 };
+    const held = { identifier: 1, pageX: 30, pageY: 0 };
+    const next = { ...first, identifier: 2 };
+    const moved = { ...next, pageX: 45 };
+    fireEvent.touchStart(handle, { targetTouches: [first], changedTouches: [first] });
+    fireEvent.touchStart(handle, { targetTouches: [first, held], changedTouches: [held] });
+    fireEvent.touchEnd(handle, { touches: [held], changedTouches: [first] });
+    fireEvent.touchStart(handle, { targetTouches: [held, next], changedTouches: [next] });
+    fireEvent.touchMove(handle, { targetTouches: [held, moved], changedTouches: [moved] });
+    fireEvent.touchEnd(handle, { touches: [held], changedTouches: [moved] });
+    expect(onChangeComplete.mock.calls).toEqual([[20], [45]]);
+  });
+
+  it('allows touch after the mouse drag loses its window', () => {
+    const onChangeComplete = jest.fn();
+    const { container } = render(<Slider defaultValue={20} onChangeComplete={onChangeComplete} />);
+    const handle = container.querySelector('.rc-slider-handle');
+    fireEvent.mouseDown(handle, { clientX: 20 });
+    fireEvent.blur(window);
+    expect(handle).not.toHaveClass('rc-slider-handle-dragging');
+
+    const next = { identifier: 1, pageX: 20, pageY: 0 };
+    const moved = { ...next, pageX: 40 };
+    fireEvent.touchStart(handle, { targetTouches: [next], changedTouches: [next] });
+    fireEvent.touchMove(handle, { targetTouches: [moved], changedTouches: [moved] });
+    fireEvent.touchEnd(handle, { changedTouches: [moved] });
+    expect(onChangeComplete.mock.calls).toEqual([[40]]);
+  });
+
   it('keeps tracking the handle after a touch on its child ends', () => {
     const onChangeComplete = jest.fn();
     const { container } = render(
