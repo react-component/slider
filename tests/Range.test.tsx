@@ -630,6 +630,24 @@ describe('Range', () => {
     expect(onChange).toHaveBeenLastCalledWith([2e-7, 3e-7]);
   });
 
+  it('keeps values beyond the toFixed precision limit when dragging the track', () => {
+    const onChange = jest.fn();
+    const { container } = render(
+      <Slider
+        range={{ draggableTrack: true }}
+        min={0}
+        max={4e-101}
+        step={1e-101}
+        marks={{ [1e-101]: '1', [2e-101]: '2', [3e-101]: '3' }}
+        defaultValue={[1e-101, 2e-101]}
+        onChange={onChange}
+      />,
+    );
+
+    doMouseMove(container, 25, 50, 'rc-slider-track');
+    expect(onChange).toHaveBeenLastCalledWith([2e-101, 3e-101]);
+  });
+
   it('sets aria-orientation to default on the handle', () => {
     const { container } = render(<Slider range />);
     expect(container.getElementsByClassName('rc-slider-handle')[0]).toHaveAttribute(

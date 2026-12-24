@@ -1,3 +1,4 @@
+import { getDecimal } from '@rc-component/util';
 import * as React from 'react';
 import type { InternalMarkObj } from '../Marks';
 
@@ -28,12 +29,6 @@ export type OffsetValues = (
 ) => {
   value: number;
   values: number[];
-};
-
-export const getDecimal = (num: number) => {
-  const [base, exponent = '0'] = String(num).split('e');
-  const decimal = (base.split('.')[1] || '').length - Number(exponent);
-  return Math.min(Math.max(decimal, 0), 100);
 };
 
 /**
@@ -133,7 +128,7 @@ export default function useOffset(
 
         // Cut number in case to be like 0.30000000000000004
         const maxDecimal = Math.max(getDecimal(step), getDecimal(max), getDecimal(min));
-        const fixedValue = Number(stepValue.toFixed(maxDecimal));
+        const fixedValue = maxDecimal <= 100 ? Number(stepValue.toFixed(maxDecimal)) : stepValue;
 
         return min <= fixedValue && fixedValue <= max ? fixedValue : null!;
       }
