@@ -250,7 +250,7 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
   const [isHandleDisabled, getDisabledState] = useDisabled(rawDisabled);
 
   // ============================ Format ============================
-  const [formatValue, offsetValues] = useOffset(
+  const [formatValue, offsetValues, getInsertionValue] = useOffset(
     mergedMin,
     mergedMax,
     mergedStep as number,
@@ -391,7 +391,7 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
       // Create new values
       const cloneNextValues = [...rawValues];
 
-      let valueBeforeIndex = 0; // Record the index which value < newValue
+      let valueBeforeIndex = -1; // Insert at index 0 when no handle precedes newValue.
       const valueDist = rawValues.length
         ? Math.abs(newValue - rawValues[valueIndex])
         : mergedMax - mergedMin;
@@ -413,8 +413,8 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
         valueDist !== 0 &&
         (!maxCount || rawValues.length < maxCount)
       ) {
-        cloneNextValues.splice(valueBeforeIndex + 1, 0, newValue);
         focusIndex = valueBeforeIndex + 1;
+        cloneNextValues.splice(focusIndex, 0, newValue);
       } else {
         valueOffset = newValue - rawValues[valueIndex];
         focusIndex = valueIndex;
@@ -428,6 +428,15 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
           focusIndex,
           'dist',
         );
+
+        if (!allowCross && mergedPush && nextValues.length > rawValues.length) {
+          const aligned = getInsertionValue(nextValues, focusIndex);
+          if (aligned === undefined) {
+            return;
+          }
+          nextValues[focusIndex] = aligned;
+        }
+
         cloneNextValues.splice(0, cloneNextValues.length, ...nextValues);
       }
 

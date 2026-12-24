@@ -457,6 +457,62 @@ describe('Range', () => {
     expect(onChange).toHaveBeenLastCalledWith([0.5, 0.6, 0.7]);
   });
 
+  it('pushes across a large number of small steps in either direction', () => {
+    const onChange = jest.fn();
+    const { container } = render(
+      <Slider
+        range
+        max={1}
+        step={1e-9}
+        pushable={0.35}
+        defaultValue={[0.25, 0.6]}
+        onChange={onChange}
+      />,
+    );
+
+    doMouseMove(container, 25, 50);
+    fireEvent.mouseUp(document);
+    expect(onChange).toHaveBeenLastCalledWith([0.5, 0.85]);
+
+    doMouseMove(container, 85, 60, 'rc-slider-handle', 1);
+    fireEvent.mouseUp(document);
+    expect(onChange).toHaveBeenLastCalledWith([0.25, 0.6]);
+  });
+
+  it.each([
+    { step: 0.1, gap: 0.1, expected: 0.2 },
+    { step: null, gap: 0.1, expected: 0.17 },
+    { step: null, gap: true, expected: 0.25 },
+  ])(
+    'pushes to the nearest allowed step or mark with step $step and gap $gap',
+    ({ step, gap, expected }) => {
+      const onChange = jest.fn();
+      const { container } = render(
+        <Slider
+          range
+          max={1}
+          step={step}
+          marks={{ 0.17: 'A', 0.25: 'B', 0.3: 'C', 0.6: 'D' }}
+          pushable={gap}
+          defaultValue={[0.3, 0.6]}
+          onChange={onChange}
+        />,
+      );
+      doMouseMove(container, 60, 30, 'rc-slider-handle', 1);
+      fireEvent.mouseUp(document);
+      expect(onChange).toHaveBeenLastCalledWith([expected, 0.3]);
+    },
+  );
+
+  it.each([
+    { min: 1e-101, step: 0.1, value: 0.3 },
+    { min: 0, step: 1.2345678901234567e-101, value: 1.2345678901234567e-101 },
+    { min: 0.12345678901234567, step: 1e-101, value: 0.12345678901234567 },
+  ])('preserves the displayed value for min $min and step $step', ({ min, step, value }) => {
+    const { getByRole } = render(<Slider min={min} max={1} step={step} defaultValue={value} />);
+    expect(getByRole('slider')).toHaveAttribute('aria-valuenow', String(value));
+  });
+
   describe('should render correctly when allowCross', () => {
     function testLTR(name, func) {
       it(name, () => {
@@ -1051,6 +1107,164 @@ describe('Range', () => {
     fireEvent.mouseUp(document);
 
     expect(onChange).toHaveBeenLastCalledWith([10, 30]);
+  });
+
+  it('inserts before the first handle when crossing is disabled', () => {
+    const onChange = jest.fn();
+    const { container } = render(
+      <Slider
+        range={{ editable: true }}
+        defaultValue={[20, 40]}
+        allowCross={false}
+        onChange={onChange}
+      />,
+    );
+
+    doMouseDown(container, 10, 'rc-slider', true);
+    fireEvent.mouseUp(document);
+
+    expect(onChange).toHaveBeenLastCalledWith([10, 20, 40]);
+  });
+
+  it('reports ordered values when adding a mark before the first handle', () => {
+    const onChangeComplete = jest.fn();
+    const { getByText } = render(
+      <Slider
+        range={{ editable: true }}
+        defaultValue={[20, 40]}
+        marks={{ 10: 'Ten' }}
+        onChangeComplete={onChangeComplete}
+      />,
+    );
+
+    fireEvent.click(getByText('Ten'));
+
+    expect(onChangeComplete).toHaveBeenCalledWith([10, 20, 40]);
+  });
+
+  it.each([5, 25, 95])('skips an editable handle at %i when the gap cannot fit', (value) => {
+    const onChange = jest.fn();
+    const onChangeComplete = jest.fn();
+    const { getByText } = render(
+      <Slider
+        range={{ editable: true }}
+        defaultValue={[10, 40, 90]}
+        allowCross={false}
+        pushable={20}
+        marks={{ [value]: 'Insert' }}
+        onChange={onChange}
+        onChangeComplete={onChangeComplete}
+      />,
+    );
+
+    fireEvent.click(getByText('Insert'));
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onChangeComplete).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { values: [20, 40], gap: 20, mark: 5, step: 1, expected: [0, 20, 40] },
+    { values: [0.1, 0.3], gap: 0.1, mark: 0.2, step: 0.1, expected: [0.1, 0.2, 0.3] },
+    { values: [0.1, 0.3], gap: 0.1, mark: 0.15, step: 0.1, expected: [0.1, 0.2, 0.3] },
+    { values: [0.1, 2.3], gap: 1.1, mark: 1.2, step: 0.1, expected: [0.1, 1.2, 2.3] },
+    { values: [0.5, 1], gap: 0.35, mark: 0.49, step: 1e-7, expected: [0.15, 0.5, 1] },
+    {
+      values: [5e-7, 1e-6],
+      gap: 1.25e-7,
+      mark: 4e-7,
+      step: 1.25e-7,
+      expected: [3.75e-7, 5e-7, 1e-6],
+    },
+    {
+      values: [2e-101, 4e-101],
+      gap: 1e-101,
+      mark: 1.5e-101,
+      step: 1e-101,
+      expected: [1e-101, 2e-101, 4e-101],
+    },
+    { values: [10, 40], gap: 3.5, mark: 12, step: 1, expected: [10, 14, 40] },
+    { values: [20, 40], gap: 3.5, mark: 18, step: 1, expected: [16, 20, 40] },
+    {
+      values: [20, 40],
+      gap: 3.5,
+      mark: 18,
+      step: 1,
+      marks: { 16.25: 'Allowed' },
+      expected: [16.25, 20, 40],
+    },
+  ])('fits mark $mark inside the gap', ({ values, gap, mark, step, marks, expected }) => {
+    const onChange = jest.fn();
+    const onChangeComplete = jest.fn();
+    const { getByText, getAllByRole } = render(
+      <Slider
+        range={{ editable: true }}
+        defaultValue={values}
+        allowCross={false}
+        step={step}
+        pushable={gap}
+        marks={{ ...marks, [mark]: 'Insert' }}
+        onChange={onChange}
+        onChangeComplete={onChangeComplete}
+      />,
+    );
+
+    fireEvent.click(getByText('Insert'));
+
+    expect(
+      getAllByRole('slider').map((handle) => Number(handle.getAttribute('aria-valuenow'))),
+    ).toEqual(expected);
+    expect(onChange).toHaveBeenCalledWith(expected);
+    expect(onChangeComplete).toHaveBeenCalledWith(expected);
+  });
+
+  it('keeps the adjacent step when a rail click is clamped halfway between decimal steps', () => {
+    const onChange = jest.fn();
+    const onChangeComplete = jest.fn();
+    const { container, getAllByRole } = render(
+      <Slider
+        range={{ editable: true }}
+        min={-1}
+        max={1}
+        defaultValue={[-0.1, 0.15]}
+        marks={{ 0.15: 'Existing' }}
+        allowCross={false}
+        step={0.1}
+        pushable={0.1}
+        onChange={onChange}
+        onChangeComplete={onChangeComplete}
+      />,
+    );
+
+    // A click at 0.1 is capped at 0.15 - 0.1, leaving 0 as the only valid step.
+    doMouseDown(container, 55, 'rc-slider', true);
+    fireEvent.mouseUp(document);
+
+    const expected = [-0.1, 0, 0.15];
+    expect(onChange).toHaveBeenLastCalledWith(expected);
+    expect(onChangeComplete).toHaveBeenLastCalledWith(expected);
+    expect(
+      getAllByRole('slider').map((handle) => Number(handle.getAttribute('aria-valuenow'))),
+    ).toEqual(expected);
+  });
+
+  it('skips an exact fit when no mark can satisfy the gap', () => {
+    const onChange = jest.fn();
+    const { getByText } = render(
+      <Slider
+        range={{ editable: true }}
+        defaultValue={[0.1, 0.3]}
+        allowCross={false}
+        step={null}
+        pushable={0.1}
+        marks={{ 0.1: 'Start', 0.15: 'Insert', 0.3: 'End' }}
+        onChange={onChange}
+      />,
+    );
+
+    fireEvent.click(getByText('Insert'));
+
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('keeps pushable when inserting an editable handle', () => {

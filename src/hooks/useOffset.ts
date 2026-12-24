@@ -5,10 +5,12 @@ import type { InternalMarkObj } from '../Marks';
 type FormatRangeValue = (value: number) => number;
 
 /** Format value align with step */
-type FormatStepValue = (value: number) => number;
+type FormatStepValue = (value: number, stepOffset?: number) => number;
 
 /** Format value align with step & marks */
 type FormatValue = (value: number) => number;
+
+type GetInsertionValue = (values: number[], index: number) => number | undefined;
 
 type OffsetMode = 'unit' | 'dist';
 type IsHandleDisabled = (index: number) => boolean;
@@ -112,6 +114,13 @@ export const getClosestEnabledHandleIndex = (
   return closestIndex;
 };
 
+function getDecimalPlaces(value: number) {
+  // For example, 1.25e-7 has nine decimal places.
+  const [coefficient, exponent = '0'] = String(value).split('e');
+  const fraction = coefficient.split('.')[1] || '';
+  return Math.max(0, fraction.length - Number(exponent));
+}
+
 export default function useOffset(
   min: number,
   max: number,
@@ -120,20 +129,25 @@ export default function useOffset(
   allowCross: boolean,
   pushable: false | number,
   isHandleDisabled: IsHandleDisabled,
-): [FormatValue, OffsetValues] {
+): [FormatValue, OffsetValues, GetInsertionValue] {
   const formatRangeValue: FormatRangeValue = React.useCallback(
     (val) => Math.max(min, Math.min(max, val)),
     [min, max],
   );
 
   const formatStepValue: FormatStepValue = React.useCallback(
-    (val) => {
+    (val, stepOffset = 0) => {
       if (step !== null) {
-        const stepValue = min + Math.round((formatRangeValue(val) - min) / step) * step;
+        const stepIndex = Math.round((formatRangeValue(val) - min) / step);
+        const delta = (stepIndex + stepOffset) * step;
+        const stepValue = min + delta;
 
-        // Cut number in case to be like 0.30000000000000004
-        const maxDecimal = Math.max(getDecimal(step), getDecimal(max), getDecimal(min));
-        const fixedValue = Number(stepValue.toFixed(maxDecimal));
+        // A tiny origin can be lost in the sum. It should not suppress step rounding.
+        const precision = Math.max(
+          getDecimalPlaces(step),
+          stepValue === delta ? 0 : getDecimalPlaces(min),
+        );
+        const fixedValue = precision <= 100 ? Number(stepValue.toFixed(precision)) : stepValue;
 
         return min <= fixedValue && fixedValue <= max ? fixedValue : null!;
       }
@@ -257,21 +271,6 @@ export default function useOffset(
     return max;
   };
 
-  /** Same as `offsetValue` but return `changed` mark to tell value changed */
-  const offsetChangedValue = (
-    values: number[],
-    offset: number,
-    valueIndex: number,
-    mode: OffsetMode = 'unit',
-  ) => {
-    const originValue = values[valueIndex];
-    const nextValue = offsetValue(values, offset, valueIndex, mode);
-    return {
-      value: nextValue,
-      changed: nextValue !== originValue,
-    };
-  };
-
   const needPush = (startValue: number, endValue: number) => {
     const dist = endValue - startValue;
     // Aligned decimal values can subtract to just below the configured gap.
@@ -283,6 +282,66 @@ export default function useOffset(
       (pushable === null && dist === 0) ||
       (typeof pushable === 'number' && dist < pushable - tolerance)
     );
+  };
+
+  const getAllowedValue = (value: number, previous?: number, next?: number) => {
+    const candidates = markList.map((mark) => mark.value);
+    if (step !== null) {
+      // Offset the rounded index so decimal rounding cannot skip an adjacent step.
+      candidates.push(
+        formatStepValue(value, -1),
+        formatStepValue(value, 1),
+        formatStepValue(value),
+      );
+    }
+    candidates.push(min, max);
+
+    let closest: number | undefined;
+    let distance = Infinity;
+    candidates.forEach((candidate) => {
+      // Check each gap independently to allow for decimal rounding on both sides.
+      if (
+        candidate === null ||
+        candidate < min ||
+        candidate > max ||
+        (previous !== undefined && needPush(previous, candidate)) ||
+        (next !== undefined && needPush(candidate, next))
+      ) {
+        return;
+      }
+      const dist = Math.abs(value - candidate);
+      if (dist <= distance) {
+        closest = candidate;
+        distance = dist;
+      }
+    });
+    return closest;
+  };
+
+  const getInsertionValue: GetInsertionValue = (values, index) =>
+    getAllowedValue(values[index], values[index - 1], values[index + 1]);
+
+  const pushHandle = (values: number[], index: number, direction: 1 | -1) => {
+    const neighbor = values[index - direction];
+    const forward = direction === 1;
+    const needsPush = forward
+      ? needPush(neighbor, values[index])
+      : needPush(values[index], neighbor);
+    if (!needsPush) {
+      return;
+    }
+
+    // With pushable and marks only, move to the next distinct mark.
+    if (pushable === null) {
+      values[index] = offsetValue(values, direction, index);
+      return;
+    }
+
+    // Jump to the gap boundary instead of walking every intervening step.
+    const target = neighbor + direction * Number(pushable);
+    values[index] = forward
+      ? (getAllowedValue(target, neighbor) ?? max)
+      : (getAllowedValue(target, undefined, neighbor) ?? min);
   };
 
   // Values
@@ -336,10 +395,7 @@ export default function useOffset(
         if (isHandleDisabled(i)) {
           break;
         }
-        let changed = true;
-        while (needPush(nextValues[i - 1], nextValues[i]) && changed) {
-          ({ value: nextValues[i], changed } = offsetChangedValue(nextValues, 1, i));
-        }
+        pushHandle(nextValues, i, 1);
         const [, itemMaxBound] = getDisabledBoundaryValues(
           nextValues,
           i,
@@ -356,10 +412,7 @@ export default function useOffset(
         if (isHandleDisabled(i - 1)) {
           break;
         }
-        let changed = true;
-        while (needPush(nextValues[i - 1], nextValues[i]) && changed) {
-          ({ value: nextValues[i - 1], changed } = offsetChangedValue(nextValues, -1, i - 1));
-        }
+        pushHandle(nextValues, i - 1, -1);
         const [itemMinBound] = getDisabledBoundaryValues(
           nextValues,
           i - 1,
@@ -377,10 +430,7 @@ export default function useOffset(
         if (isHandleDisabled(i) || isHandleDisabled(i - 1)) {
           continue;
         }
-        let changed = true;
-        while (needPush(nextValues[i - 1], nextValues[i]) && changed) {
-          ({ value: nextValues[i - 1], changed } = offsetChangedValue(nextValues, -1, i - 1));
-        }
+        pushHandle(nextValues, i - 1, -1);
         const [itemMinBound] = getDisabledBoundaryValues(
           nextValues,
           i - 1,
@@ -397,10 +447,7 @@ export default function useOffset(
         if (isHandleDisabled(i) || isHandleDisabled(i + 1)) {
           continue;
         }
-        let changed = true;
-        while (needPush(nextValues[i], nextValues[i + 1]) && changed) {
-          ({ value: nextValues[i + 1], changed } = offsetChangedValue(nextValues, 1, i + 1));
-        }
+        pushHandle(nextValues, i + 1, 1);
         const [, itemMaxBound] = getDisabledBoundaryValues(
           nextValues,
           i + 1,
@@ -419,5 +466,5 @@ export default function useOffset(
     };
   };
 
-  return [formatValue, offsetValues];
+  return [formatValue, offsetValues, getInsertionValue];
 }
