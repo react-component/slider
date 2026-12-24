@@ -458,6 +458,9 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
 
   // ============================ Click =============================
   const onSliderMouseDown: React.MouseEventHandler<HTMLDivElement> = (e) => {
+    if (e.button !== 0) {
+      return;
+    }
     e.preventDefault();
 
     const { width, height, left, top, bottom, right } =
@@ -526,6 +529,9 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
   }, [rangeDraggableTrack, mergedStep]);
 
   const onStartMove: OnStartMove = useEvent((e, valueIndex) => {
+    if ('button' in e && e.button !== 0) {
+      return;
+    }
     onStartDrag(e, valueIndex);
 
     onBeforeChange?.(getTriggerValue(rawValues));
