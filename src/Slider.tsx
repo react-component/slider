@@ -352,20 +352,21 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
     handlesRef.current!.focus(nextFocusIndex);
   };
 
-  const [draggingIndex, draggingValue, draggingDelete, cacheValues, onStartDrag] = useDrag(
-    containerRef,
-    direction,
-    rawValues,
-    mergedMin,
-    mergedMax,
-    formatValue,
-    triggerChange,
-    finishChange,
-    offsetValues,
-    effectiveRangeEditable,
-    minCount,
-    isHandleDisabled,
-  );
+  const [draggingIndex, draggingValue, draggingDelete, cacheValues, onStartDrag, isTouchDragging] =
+    useDrag(
+      containerRef,
+      direction,
+      rawValues,
+      mergedMin,
+      mergedMax,
+      formatValue,
+      triggerChange,
+      finishChange,
+      offsetValues,
+      effectiveRangeEditable,
+      minCount,
+      isHandleDisabled,
+    );
 
   /**
    * When `rangeEditable` will insert a new value in the values array.
@@ -458,7 +459,7 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
 
   // ============================ Click =============================
   const onSliderMouseDown: React.MouseEventHandler<HTMLDivElement> = (e) => {
-    if (e.button !== 0) {
+    if (e.button !== 0 || isTouchDragging()) {
       return;
     }
     e.preventDefault();
@@ -532,9 +533,9 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
     if ('button' in e && e.button !== 0) {
       return;
     }
-    onStartDrag(e, valueIndex);
-
-    onBeforeChange?.(getTriggerValue(rawValues));
+    if (onStartDrag(e, valueIndex)) {
+      onBeforeChange?.(getTriggerValue(rawValues));
+    }
   });
 
   // Auto focus for updated handle

@@ -114,6 +114,212 @@ describe('Range', () => {
     fireEvent(container.getElementsByClassName(element)[0], touchMove);
   }
 
+  it.each(['same', 'other'])('keeps the first touch when a second hits the %s handle', (part) => {
+    const onBeforeChange = jest.fn();
+    const onChange = jest.fn();
+    const onChangeComplete = jest.fn();
+    const { container } = render(
+      <Slider
+        range
+        defaultValue={[20, 60]}
+        onBeforeChange={onBeforeChange}
+        onChange={onChange}
+        onChangeComplete={onChangeComplete}
+      />,
+    );
+    const handles = container.querySelectorAll('.rc-slider-handle');
+    const first = { identifier: 0, pageX: 20, pageY: 0 };
+    const second = { identifier: 1, pageX: 60, pageY: 0 };
+    const same = part === 'same';
+    const target = handles[same ? 0 : 1];
+    fireEvent.touchStart(handles[0], { touches: [first], targetTouches: [first] });
+    fireEvent.touchStart(target, {
+      touches: [first, second],
+      targetTouches: same ? [first, second] : [second],
+    });
+
+    const moved = { ...first, pageX: 30 };
+    fireEvent.touchMove(handles[0], {
+      touches: [second, moved],
+      targetTouches: same ? [second, moved] : [moved],
+    });
+    fireEvent.touchEnd(target, {
+      changedTouches: [second],
+      targetTouches: same ? [moved] : [],
+      touches: [moved],
+    });
+    expect(onBeforeChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith([30, 60]);
+    expect(onChangeComplete).not.toHaveBeenCalled();
+
+    fireEvent.touchEnd(handles[0], { changedTouches: [moved] });
+    expect(onChangeComplete).toHaveBeenCalledTimes(1);
+    expect(onChangeComplete).toHaveBeenCalledWith([30, 60]);
+    fireEvent.mouseMove(document, { clientX: 90 });
+    fireEvent.mouseUp(document);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChangeComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['handle', 'rail'])('ignores mouse events on the %s during a touch drag', (part) => {
+    const onBeforeChange = jest.fn();
+    const onChange = jest.fn();
+    const onChangeComplete = jest.fn();
+    const { container } = render(
+      <Slider
+        range
+        defaultValue={[20, 60]}
+        onBeforeChange={onBeforeChange}
+        onChange={onChange}
+        onChangeComplete={onChangeComplete}
+      />,
+    );
+    const handle = container.querySelector('.rc-slider-handle');
+    const first = { identifier: 0, pageX: 20, pageY: 0 };
+    const moved = { ...first, pageX: 35 };
+    fireEvent.touchStart(handle, { touches: [first], targetTouches: [first] });
+    fireEvent.mouseDown(container.querySelector(`.rc-slider-${part}`), { clientX: 25 });
+    fireEvent.mouseMove(document, { clientX: 45 });
+    fireEvent.mouseUp(document);
+    expect(onBeforeChange).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onChangeComplete).not.toHaveBeenCalled();
+
+    fireEvent.touchMove(handle, { touches: [moved], targetTouches: [moved] });
+    fireEvent.touchEnd(handle, { changedTouches: [moved] });
+    fireEvent.mouseUp(document);
+    expect(onChangeComplete).toHaveBeenCalledTimes(1);
+    expect(onChangeComplete).toHaveBeenCalledWith([35, 60]);
+  });
+
+  it('tracks the newly pressed finger when a rejected touch stays on the handle', () => {
+    const onChangeComplete = jest.fn();
+    const { container } = render(<Slider defaultValue={20} onChangeComplete={onChangeComplete} />);
+    const handle = container.querySelector('.rc-slider-handle');
+    const first = { identifier: 0, pageX: 20, pageY: 0 };
+    const held = { identifier: 1, pageX: 30, pageY: 0 };
+    const next = { ...first, identifier: 2 };
+    const moved = { ...next, pageX: 45 };
+    fireEvent.touchStart(handle, { targetTouches: [first], changedTouches: [first] });
+    fireEvent.touchStart(handle, { targetTouches: [first, held], changedTouches: [held] });
+    fireEvent.touchEnd(handle, { touches: [held], changedTouches: [first] });
+    fireEvent.touchStart(handle, { targetTouches: [held, next], changedTouches: [next] });
+    fireEvent.touchMove(handle, { targetTouches: [held, moved], changedTouches: [moved] });
+    fireEvent.touchEnd(handle, { touches: [held], changedTouches: [moved] });
+    expect(onChangeComplete.mock.calls).toEqual([[20], [45]]);
+  });
+
+  it.each([
+    { move: 40, completed: [40] },
+    { move: 21, completed: [] },
+  ])('finishes only a changed mouse drag on blur ($move)', ({ move, completed }) => {
+    const onChangeComplete = jest.fn();
+    const { container } = render(
+      <Slider defaultValue={20} step={10} onChangeComplete={onChangeComplete} />,
+    );
+    const handle = container.querySelector('.rc-slider-handle');
+    fireEvent.mouseDown(handle, { clientX: 20 });
+    fireEvent.mouseMove(document, { clientX: move });
+    fireEvent.blur(window);
+    expect(onChangeComplete.mock.calls.flat()).toEqual(completed);
+    fireEvent.mouseUp(document);
+    fireEvent.blur(window);
+    expect(onChangeComplete.mock.calls.flat()).toEqual(completed);
+  });
+
+  it('allows touch after the mouse drag loses its window', () => {
+    const onChangeComplete = jest.fn();
+    const { container } = render(<Slider defaultValue={20} onChangeComplete={onChangeComplete} />);
+    const handle = container.querySelector('.rc-slider-handle');
+    fireEvent.mouseDown(handle, { clientX: 20 });
+    fireEvent.blur(window);
+    expect(handle).not.toHaveClass('rc-slider-handle-dragging');
+
+    const next = { identifier: 1, pageX: 20, pageY: 0 };
+    const moved = { ...next, pageX: 40 };
+    fireEvent.touchStart(handle, { targetTouches: [next], changedTouches: [next] });
+    fireEvent.touchMove(handle, { targetTouches: [moved], changedTouches: [moved] });
+    fireEvent.touchEnd(handle, { changedTouches: [moved] });
+    expect(onChangeComplete.mock.calls).toEqual([[40]]);
+  });
+
+  it('keeps tracking the handle after a touch on its child ends', () => {
+    const onChangeComplete = jest.fn();
+    const { container } = render(
+      <Slider
+        range
+        defaultValue={[20, 60]}
+        handleRender={(node) => React.cloneElement(node, null, <span />)}
+        onChangeComplete={onChangeComplete}
+      />,
+    );
+    const handle = container.querySelector('.rc-slider-handle');
+    const child = handle.querySelector('span');
+    const first = { identifier: 0, pageX: 20, pageY: 0 };
+    const second = { identifier: 1, pageX: 25, pageY: 0 };
+    fireEvent.touchStart(handle, { touches: [first], targetTouches: [first] });
+    fireEvent.touchStart(child, { touches: [first, second], targetTouches: [second] });
+    fireEvent.touchEnd(child, { touches: [first], targetTouches: [], changedTouches: [second] });
+    expect(onChangeComplete).not.toHaveBeenCalled();
+
+    const moved = { ...first, pageX: 35 };
+    fireEvent.touchMove(handle, { touches: [moved], targetTouches: [moved] });
+    fireEvent.touchEnd(handle, { changedTouches: [moved] });
+    expect(onChangeComplete).toHaveBeenCalledTimes(1);
+    expect(onChangeComplete).toHaveBeenCalledWith([35, 60]);
+  });
+
+  it('finishes a touch even when handleRender removes the pressed child', () => {
+    const onChangeComplete = jest.fn();
+    const { container } = render(
+      <Slider
+        defaultValue={20}
+        handleRender={(node, info) =>
+          React.cloneElement(node, null, info.dragging ? null : <span />)
+        }
+        onChangeComplete={onChangeComplete}
+      />,
+    );
+    const handle = container.querySelector('.rc-slider-handle');
+    const child = handle.querySelector('span');
+    const first = { identifier: 0, pageX: 20, pageY: 0 };
+    fireEvent.touchStart(child, { touches: [first], targetTouches: [first] });
+    expect(child.isConnected).toBe(false);
+    fireEvent.touchEnd(child, { changedTouches: [first] });
+    expect(onChangeComplete).toHaveBeenCalledTimes(1);
+    expect(handle).not.toHaveClass('rc-slider-handle-dragging');
+
+    const next = handle.querySelector('span');
+    fireEvent.touchStart(next, { touches: [first], targetTouches: [first] });
+    fireEvent.touchCancel(next, { changedTouches: [first] });
+    expect(onChangeComplete).toHaveBeenCalledTimes(2);
+  });
+
+  it('accepts a new touch after hiding an active drag in Activity', () => {
+    const onChangeComplete = jest.fn();
+    const slider = (mode: 'visible' | 'hidden') => (
+      <React.Activity mode={mode}>
+        <Slider range defaultValue={[20, 60]} onChangeComplete={onChangeComplete} />
+      </React.Activity>
+    );
+    const { container, rerender } = render(slider('visible'));
+    const handle = container.querySelector('.rc-slider-handle');
+    const first = { identifier: 0, pageX: 20, pageY: 0 };
+    fireEvent.touchStart(handle, { touches: [first], targetTouches: [first] });
+    expect(handle).toHaveClass('rc-slider-handle-dragging');
+    rerender(slider('hidden'));
+    rerender(slider('visible'));
+    expect(handle).not.toHaveClass('rc-slider-handle-dragging');
+
+    const next = { ...first, identifier: 1 };
+    const moved = { ...next, pageX: 40 };
+    fireEvent.touchStart(handle, { touches: [next], targetTouches: [next] });
+    fireEvent.touchMove(handle, { touches: [moved], targetTouches: [moved] });
+    fireEvent.touchEnd(handle, { changedTouches: [moved] });
+    expect(onChangeComplete).toHaveBeenCalledTimes(1);
+    expect(onChangeComplete).toHaveBeenCalledWith([40, 60]);
+  });
+
   it('prevents the native default action when a touch drag ends', () => {
     const onChangeComplete = jest.fn();
     const { container } = render(
