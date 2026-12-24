@@ -102,7 +102,9 @@ export const getClosestEnabledHandleIndex = (
 
     if (minBound <= targetValue && targetValue <= maxBound) {
       const dist = Math.abs(targetValue - value);
-      if (dist <= closestDist) {
+      // Overlapping handles: the first one moves down, the last one moves up
+      const keepFirst = value === values[closestIndex] && targetValue < value;
+      if (dist <= closestDist && !keepFirst) {
         closestDist = dist;
         closestIndex = index;
       }

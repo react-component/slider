@@ -630,6 +630,38 @@ describe('Range', () => {
     expect(onChange).toHaveBeenLastCalledWith([2e-7, 3e-7]);
   });
 
+  it.each([
+    ['allowCross={false}', { allowCross: false }],
+    ['pushable={0}', { pushable: 0 }],
+  ])('drags one of two overlapping handles away from a rail press with %s', (_, props) => {
+    const onChange = jest.fn();
+    const onChangeComplete = jest.fn();
+    const slider = (key: string) => (
+      <Slider
+        key={key}
+        range
+        defaultValue={[20, 20]}
+        onChange={onChange}
+        onChangeComplete={onChangeComplete}
+        {...props}
+      />
+    );
+    const { container, rerender } = render(slider('down'));
+
+    doMouseDown(container, 10, 'rc-slider', true);
+    expect(onChange).toHaveBeenLastCalledWith([10, 20]);
+    doMouseDrag(5);
+    fireEvent.mouseUp(document);
+    expect(onChangeComplete).toHaveBeenLastCalledWith([5, 20]);
+
+    rerender(slider('up'));
+    doMouseDown(container, 30, 'rc-slider', true);
+    expect(onChange).toHaveBeenLastCalledWith([20, 30]);
+    doMouseDrag(35);
+    fireEvent.mouseUp(document);
+    expect(onChangeComplete).toHaveBeenLastCalledWith([20, 35]);
+  });
+
   it('sets aria-orientation to default on the handle', () => {
     const { container } = render(<Slider range />);
     expect(container.getElementsByClassName('rc-slider-handle')[0]).toHaveAttribute(
