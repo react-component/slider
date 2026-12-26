@@ -321,10 +321,14 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
     setValue(cloneNextValues);
   });
 
-  const finishChange = useEvent((draggingDelete?: boolean) => {
+  const finishChange = useEvent((draggingDelete?: boolean, interrupted?: boolean) => {
     // Trigger from `useDrag` will tell if it's a delete action
     if (draggingDelete) {
       handlesRef.current!.hideHelp();
+    }
+
+    if (interrupted) {
+      return;
     }
 
     const finishValue = getTriggerValue(rawValues);
