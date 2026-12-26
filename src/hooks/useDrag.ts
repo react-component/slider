@@ -187,15 +187,15 @@ function useDrag(
         return;
       }
 
-      // Touch events become non-cancelable once the browser has started scrolling
-      if (event.cancelable) {
-        event.preventDefault();
-      }
-
       const move = event as MouseEvent | TouchEvent;
       const point = 'targetTouches' in move ? findTouch(move.targetTouches, touchId) : move;
       if (!point) {
         return;
+      }
+
+      // Touch events become non-cancelable once the browser has started scrolling
+      if (event.cancelable) {
+        event.preventDefault();
       }
       const { pageX: moveX, pageY: moveY } = point;
       const offsetX = moveX - startX;

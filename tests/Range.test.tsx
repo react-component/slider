@@ -114,6 +114,45 @@ describe('Range', () => {
     fireEvent(container.getElementsByClassName(element)[0], touchMove);
   }
 
+  it('leaves moves from a different touch target alone during a handle drag', () => {
+    const onChange = jest.fn();
+    const onChangeComplete = jest.fn();
+    const { container } = render(
+      <Slider defaultValue={20} onChange={onChange} onChangeComplete={onChangeComplete} />,
+    );
+    const handle = container.querySelector('.rc-slider-handle');
+    const child = handle.appendChild(document.createElement('span'));
+    const first = { identifier: 0, pageX: 20, pageY: 0 };
+    const other = { identifier: 1, pageX: 50, pageY: 0 };
+    fireEvent.touchStart(handle, { targetTouches: [first], changedTouches: [first] });
+    const move = createEvent.touchMove(child, {
+      touches: [first, other],
+      targetTouches: [other],
+      changedTouches: [other],
+    });
+    fireEvent(child, move);
+    expect(move.defaultPrevented).toBe(false);
+    expect(onChange).not.toHaveBeenCalled();
+
+    const moved = { ...first, pageX: 35 };
+    fireEvent.touchMove(handle, { targetTouches: [moved], changedTouches: [moved] });
+    fireEvent.touchEnd(handle, { changedTouches: [moved] });
+    expect(onChangeComplete.mock.calls).toEqual([[35]]);
+  });
+
+  it('does not drag a disabled first handle after pressing an empty range', () => {
+    const onChange = jest.fn();
+    const { container } = render(
+      <Slider range defaultValue={[]} disabled={[true, false]} onChange={onChange} />,
+    );
+    fireEvent.mouseDown(container.querySelector('.rc-slider-rail'), { clientX: 20 });
+    expect(container.querySelector('.rc-slider-handle')).toHaveAttribute('aria-disabled', 'true');
+    onChange.mockClear();
+    doMouseDrag(50);
+    fireEvent.mouseUp(document);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it.each(['same', 'other'])('keeps the first touch when a second hits the %s handle', (part) => {
     const onBeforeChange = jest.fn();
     const onChange = jest.fn();
