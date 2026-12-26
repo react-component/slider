@@ -336,8 +336,11 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
       handlesRef.current!.hideHelp();
     }
 
-    if (!interrupted) {
-      triggerChangeComplete(getTriggerValue(rawValues));
+    const finishValue = getTriggerValue(rawValues);
+
+    // A single slider that is still controlled with `null` has no value to report
+    if (!interrupted && finishValue !== undefined) {
+      triggerChangeComplete(finishValue);
     }
   });
 

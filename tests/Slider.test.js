@@ -845,6 +845,41 @@ describe('Slider', () => {
     expect(asFragment().firstChild).toMatchSnapshot();
   });
 
+  it('removes the active handle when a focused slider is cleared with null', () => {
+    const activeHandleRender = jest.fn((node) => node);
+    const { container, rerender } = render(
+      <Slider value={20} activeHandleRender={activeHandleRender} />,
+    );
+    fireEvent.focus(container.querySelector('.rc-slider-handle'));
+    expect(activeHandleRender).toHaveBeenCalled();
+
+    activeHandleRender.mockClear();
+    rerender(<Slider value={null} activeHandleRender={activeHandleRender} />);
+    expect(container.querySelector('.rc-slider-handle')).toBeFalsy();
+    expect(activeHandleRender).not.toHaveBeenCalled();
+  });
+
+  it('does not complete with undefined when the controlled value stays null', () => {
+    const onChange = jest.fn();
+    const onChangeComplete = jest.fn();
+    const onAfterChange = jest.fn();
+    const { container } = render(
+      <Slider
+        value={null}
+        onChange={onChange}
+        onChangeComplete={onChangeComplete}
+        onAfterChange={onAfterChange}
+      />,
+    );
+
+    const slider = container.querySelector('.rc-slider');
+    fireEvent.mouseDown(slider, { clientX: 20 });
+    fireEvent.mouseUp(slider);
+    expect(onChange).toHaveBeenCalledWith(20);
+    expect(onChangeComplete).not.toHaveBeenCalled();
+    expect(onAfterChange).not.toHaveBeenCalled();
+  });
+
   it('tipFormatter should not crash with undefined value', () => {
     [undefined, null].forEach((value) => {
       render(<Slider value={value} tooltip={{ open: true }} styles={{ tracks: {} }} />);
