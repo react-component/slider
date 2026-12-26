@@ -94,7 +94,7 @@ Then open `http://localhost:8000`.
 | `className` | string | - | Additional class name. |
 | `classNames` | `Partial<Record<'tracks' \| 'track' \| 'rail' \| 'handle' \| 'marks' \| 'mark', string>>` | - | Semantic class names for internal slots. `marks` is the marks container and `mark` is applied to every mark label. |
 | `count` | number | - | Deprecated. Use `range.minCount` or `range.maxCount`. |
-| `defaultValue` | number \| number[] | - | Initial value. |
+| `defaultValue` | number \| number[] \| null | - | Initial value. Use `null` to start with no selection. |
 | `disabled` | boolean \| boolean[] | false | Disable all handles or specific handles. |
 | `dots` | boolean | false | Show dots at each valid step position. |
 | `dotStyle` | React.CSSProperties \| `(dotValue: number) => React.CSSProperties` | - | Style for dots. |
@@ -124,7 +124,7 @@ Then open `http://localhost:8000`.
 | `tabIndex` | number \| number[] | 0 | Handle tab index. |
 | `track` | boolean | - | Whether to render track elements. |
 | `trackStyle` | React.CSSProperties \| React.CSSProperties[] | - | Deprecated. Use `styles.track`. |
-| `value` | number \| number[] | - | Controlled value. |
+| `value` | number \| number[] \| null | - | Controlled value. Use `null` to clear the selection. |
 | `vertical` | boolean | false | Render vertically. |
 
 ### RangeConfig

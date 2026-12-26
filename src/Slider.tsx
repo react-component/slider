@@ -71,8 +71,8 @@ export interface SliderProps<ValueType = number | number[]> {
   min?: number;
   max?: number;
   step?: number | null;
-  value?: ValueType;
-  defaultValue?: ValueType;
+  value?: ValueType | null;
+  defaultValue?: ValueType | null;
   onChange?: (value: ValueType) => void;
   /** @deprecated It's always better to use `onChange` instead */
   onBeforeChange?: (value: ValueType) => void;
