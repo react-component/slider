@@ -321,19 +321,24 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
     setValue(cloneNextValues);
   });
 
-  const finishChange = useEvent((draggingDelete?: boolean) => {
-    // Trigger from `useDrag` will tell if it's a delete action
-    if (draggingDelete) {
-      handlesRef.current!.hideHelp();
-    }
-
-    const finishValue = getTriggerValue(rawValues);
+  const triggerChangeComplete = (finishValue: number | number[]) => {
     onAfterChange?.(finishValue);
     warning(
       !onAfterChange,
       '[rc-slider] `onAfterChange` is deprecated. Please use `onChangeComplete` instead.',
     );
     onChangeComplete?.(finishValue);
+  };
+
+  const finishChange = useEvent((draggingDelete?: boolean, interrupted?: boolean) => {
+    // Trigger from `useDrag` will tell if it's a delete action
+    if (draggingDelete) {
+      handlesRef.current!.hideHelp();
+    }
+
+    if (!interrupted) {
+      triggerChangeComplete(getTriggerValue(rawValues));
+    }
   });
 
   const onDelete = (index: number) => {
@@ -344,12 +349,14 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
     const cloneNextValues = [...rawValues];
     cloneNextValues.splice(index, 1);
 
-    onBeforeChange?.(getTriggerValue(cloneNextValues));
+    const nextValue = getTriggerValue(cloneNextValues);
+    onBeforeChange?.(nextValue);
     triggerChange(cloneNextValues);
 
     const nextFocusIndex = Math.max(0, index - 1);
     handlesRef.current!.hideHelp();
     handlesRef.current!.focus(nextFocusIndex);
+    triggerChangeComplete(nextValue);
   };
 
   const [draggingIndex, draggingValue, draggingDelete, cacheValues, onStartDrag, isTouchDragging] =
@@ -447,12 +454,7 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
         onStartDrag(e, focusIndex, cloneNextValues);
       } else {
         // https://github.com/ant-design/ant-design/issues/49997
-        onAfterChange?.(nextValue);
-        warning(
-          !onAfterChange,
-          '[rc-slider] `onAfterChange` is deprecated. Please use `onChangeComplete` instead.',
-        );
-        onChangeComplete?.(nextValue);
+        triggerChangeComplete(nextValue);
       }
     }
   };

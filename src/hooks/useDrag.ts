@@ -26,7 +26,7 @@ function useDrag(
   max: number,
   formatValue: (value: number) => number,
   triggerChange: (values: number[]) => void,
-  finishChange: (draggingDelete: boolean) => void,
+  finishChange: (draggingDelete: boolean, interrupted: boolean) => void,
   offsetValues: OffsetValues,
   editable: boolean,
   minCount: number,
@@ -249,7 +249,7 @@ function useDrag(
       }
 
       activeDrag.current?.clear();
-      finishChange(deleteMark);
+      finishChange(deleteMark, event.type === 'dragend');
 
       setDraggingIndex(-1);
       setDraggingDelete(false);
@@ -259,7 +259,7 @@ function useDrag(
       cancelDrag();
       // Compare committed values: movement within a step can leave them unchanged.
       if (hasChanged(rawValues)) {
-        finishChange(deleteMark);
+        finishChange(deleteMark, false);
       }
     };
 
@@ -271,6 +271,8 @@ function useDrag(
       // The release may happen in another window.
       doc.defaultView?.addEventListener('blur', onWindowBlur);
       doc.addEventListener('mouseup', onMouseUp, true);
+      // A native drag can take over the mouse gesture and suppress mouseup.
+      doc.addEventListener('dragend', onMouseUp, true);
       doc.addEventListener('mousemove', onMouseMove);
     }
     activeDrag.current = {
@@ -281,6 +283,7 @@ function useDrag(
         target.removeEventListener('touchcancel', onMouseUp);
         doc.defaultView?.removeEventListener('blur', onWindowBlur);
         doc.removeEventListener('mouseup', onMouseUp, true);
+        doc.removeEventListener('dragend', onMouseUp, true);
         doc.removeEventListener('mousemove', onMouseMove);
         activeDrag.current = null;
       },

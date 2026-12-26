@@ -778,6 +778,34 @@ describe('Range', () => {
 
     test('mouse', (container) => doMouseMove(container, 0, 20, 'rc-slider-track'));
     test('touch', (container) => doTouchMove(container, 0, 20, 'rc-slider-track'));
+
+    it('stops tracking the mouse when a native drag ends without mouseup', () => {
+      const onChange = jest.fn();
+      const onChangeComplete = jest.fn();
+      const { container } = render(
+        <div draggable>
+          <Slider
+            range={{ draggableTrack: true }}
+            defaultValue={[0, 30]}
+            onChange={onChange}
+            onChangeComplete={onChangeComplete}
+          />
+        </div>,
+      );
+
+      doMouseDown(container, 10, 'rc-slider-track');
+      fireEvent.dragStart(container.firstElementChild);
+      fireEvent.dragEnd(container.firstElementChild);
+      doMouseDrag(40);
+      fireEvent.mouseUp(document);
+      expect(onChange).not.toHaveBeenCalled();
+      expect(onChangeComplete).not.toHaveBeenCalled();
+
+      doMouseMove(container, 10, 30, 'rc-slider-track');
+      fireEvent.mouseUp(document);
+      expect(onChangeComplete).toHaveBeenCalledTimes(1);
+      expect(onChangeComplete).toHaveBeenCalledWith([20, 50]);
+    });
   });
 
   it('keeps decimal values aligned with step when dragging the track', () => {
@@ -1084,6 +1112,29 @@ describe('Range', () => {
     });
 
     describe('drag out to remove', () => {
+      it('hides the active handle when a native drag interrupts removal', () => {
+        const onChangeComplete = jest.fn();
+        const { container } = render(
+          <div draggable>
+            <Slider
+              range={{ editable: true }}
+              defaultValue={[20, 60]}
+              activeHandleRender={(ori) => ori}
+              onChangeComplete={onChangeComplete}
+            />
+          </div>,
+        );
+
+        doMouseDown(container, 60, 'rc-slider-handle', false, 1);
+        fireEvent.mouseMove(document, { clientX: 60, clientY: 220 });
+        expect(container.querySelectorAll('.rc-slider-handle')).toHaveLength(3);
+
+        fireEvent.dragStart(container.firstElementChild);
+        fireEvent.dragEnd(container.firstElementChild);
+        expect(container.querySelectorAll('.rc-slider-handle')).toHaveLength(1);
+        expect(onChangeComplete).not.toHaveBeenCalled();
+      });
+
       it('uncontrolled', () => {
         const onChange = jest.fn();
         const onChangeComplete = jest.fn();
@@ -1167,10 +1218,12 @@ describe('Range', () => {
 
     it('key to delete', () => {
       const onChange = jest.fn();
+      const onChangeComplete = jest.fn();
 
       const { container } = render(
         <Slider
           onChange={onChange}
+          onChangeComplete={onChangeComplete}
           min={0}
           max={100}
           defaultValue={[0, 50, 100]}
@@ -1188,15 +1241,19 @@ describe('Range', () => {
       });
 
       expect(onChange).toHaveBeenCalledWith([0, 100]);
+      expect(onChangeComplete).toHaveBeenNthCalledWith(1, [0, 100]);
 
       // Clear all
       fireEvent.keyDown(container.querySelector('.rc-slider-handle')!, {
-        keyCode: keyCode.DELETE,
+        keyCode: keyCode.BACKSPACE,
       });
       fireEvent.keyDown(container.querySelector('.rc-slider-handle')!, {
         keyCode: keyCode.DELETE,
       });
       expect(onChange).toHaveBeenCalledWith([]);
+      expect(onChangeComplete).toHaveBeenNthCalledWith(2, [100]);
+      expect(onChangeComplete).toHaveBeenNthCalledWith(3, []);
+      expect(onChangeComplete).toHaveBeenCalledTimes(3);
 
       // 2 handle
       expect(container.querySelectorAll('.rc-slider-handle')).toHaveLength(0);
@@ -1204,10 +1261,12 @@ describe('Range', () => {
 
     it('not remove when minCount', () => {
       const onChange = jest.fn();
+      const onChangeComplete = jest.fn();
 
       const { container } = render(
         <Slider
           onChange={onChange}
+          onChangeComplete={onChangeComplete}
           min={0}
           max={100}
           defaultValue={[0]}
@@ -1224,6 +1283,7 @@ describe('Range', () => {
         keyCode: keyCode.DELETE,
       });
       expect(onChange).not.toHaveBeenCalled();
+      expect(onChangeComplete).not.toHaveBeenCalled();
 
       // Mouse
       doMouseMove(container, 0, 1000);

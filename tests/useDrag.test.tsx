@@ -55,7 +55,7 @@ describe('useDrag', () => {
     expect(triggerChange).not.toHaveBeenCalled();
 
     fireEvent.mouseUp(document);
-    expect(finishChange).toHaveBeenCalledWith(false);
+    expect(finishChange).toHaveBeenCalledWith(false, false);
     expect(finishChange).toHaveBeenCalledTimes(1);
     expect(result.current[0]).toBe(-1);
 
