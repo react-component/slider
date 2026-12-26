@@ -1012,10 +1012,12 @@ describe('Range', () => {
 
     it('key to delete', () => {
       const onChange = jest.fn();
+      const onChangeComplete = jest.fn();
 
       const { container } = render(
         <Slider
           onChange={onChange}
+          onChangeComplete={onChangeComplete}
           min={0}
           max={100}
           defaultValue={[0, 50, 100]}
@@ -1033,15 +1035,19 @@ describe('Range', () => {
       });
 
       expect(onChange).toHaveBeenCalledWith([0, 100]);
+      expect(onChangeComplete).toHaveBeenNthCalledWith(1, [0, 100]);
 
       // Clear all
       fireEvent.keyDown(container.querySelector('.rc-slider-handle')!, {
-        keyCode: keyCode.DELETE,
+        keyCode: keyCode.BACKSPACE,
       });
       fireEvent.keyDown(container.querySelector('.rc-slider-handle')!, {
         keyCode: keyCode.DELETE,
       });
       expect(onChange).toHaveBeenCalledWith([]);
+      expect(onChangeComplete).toHaveBeenNthCalledWith(2, [100]);
+      expect(onChangeComplete).toHaveBeenNthCalledWith(3, []);
+      expect(onChangeComplete).toHaveBeenCalledTimes(3);
 
       // 2 handle
       expect(container.querySelectorAll('.rc-slider-handle')).toHaveLength(0);
@@ -1049,10 +1055,12 @@ describe('Range', () => {
 
     it('not remove when minCount', () => {
       const onChange = jest.fn();
+      const onChangeComplete = jest.fn();
 
       const { container } = render(
         <Slider
           onChange={onChange}
+          onChangeComplete={onChangeComplete}
           min={0}
           max={100}
           defaultValue={[0]}
@@ -1069,6 +1077,7 @@ describe('Range', () => {
         keyCode: keyCode.DELETE,
       });
       expect(onChange).not.toHaveBeenCalled();
+      expect(onChangeComplete).not.toHaveBeenCalled();
 
       // Mouse
       doMouseMove(container, 0, 1000);
