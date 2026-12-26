@@ -99,7 +99,7 @@ npm start
 | `dots` | boolean | false | 在每个有效步骤位置显示点。 |
 | `dotStyle` | React.CSSProperties \| `(dotValue: number) => React.CSSProperties` | - | 点的样式。 |
 | `handleRender` | `HandlesProps['handleRender']` | - | 自定义句柄渲染器。 |
-| `handleStyle` | React.CSSProperties \| React.CSSProperties[] | - | 已废弃。请使用 `styles.handle`。 |
+| `handleStyle` | React.CSSProperties \| React.CSSProperties[] | - | 已废弃。统一设置滑块样式时，请使用 `styles.handle`。它不能替代按滑块分别设置样式的数组。 |
 | `id` | string | - | 根 ID。 |
 | `included` | boolean | true | 轨道是否渲染为连续的选定间隔。 |
 | `keyboard` | boolean | true | 启用键盘交互。 |
@@ -123,7 +123,7 @@ npm start
 | `styles` | `Partial<Record<'tracks' \| 'track' \| 'rail' \| 'handle' \| 'marks' \| 'mark', React.CSSProperties>>` | - | 内部插槽的语义化样式。`mark` 会保留计算出的定位（`left`/`right`/`top`/`bottom`/`transform`），且每个刻度自身的 `style` 优先级更高。 |
 | `tabIndex` | number \| number[] | 0 | 滑块的 tabIndex。 |
 | `track` | boolean | - | 是否渲染轨道元素。 |
-| `trackStyle` | React.CSSProperties \| React.CSSProperties[] | - | 已废弃。请使用 `styles.track`。 |
+| `trackStyle` | React.CSSProperties \| React.CSSProperties[] | - | 已废弃。统一设置轨道段样式时，请使用 `styles.track`。它不能替代按轨道段分别设置样式的数组。 |
 | `value` | number \| number[] | - | 受控值。 |
 | `vertical` | boolean | false | 垂直渲染。 |
 
