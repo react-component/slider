@@ -445,7 +445,7 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
       triggerChange(cloneNextValues);
 
       if (e) {
-        (document.activeElement as HTMLElement)?.blur?.();
+        (e.currentTarget.ownerDocument.activeElement as HTMLElement)?.blur?.();
         handlesRef.current!.focus(focusIndex);
         onStartDrag(e, focusIndex, cloneNextValues);
       } else {
@@ -462,6 +462,9 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
 
   // ============================ Click =============================
   const onSliderMouseDown: React.MouseEventHandler<HTMLDivElement> = (e) => {
+    if (e.button !== 0) {
+      return;
+    }
     e.preventDefault();
 
     const { width, height, left, top, bottom, right } =
@@ -530,6 +533,9 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
   }, [rangeDraggableTrack, mergedStep]);
 
   const onStartMove: OnStartMove = useEvent((e, valueIndex) => {
+    if ('button' in e && e.button !== 0) {
+      return;
+    }
     onStartDrag(e, valueIndex);
 
     onBeforeChange?.(getTriggerValue(rawValues));
@@ -567,9 +573,10 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
       handlesRef.current!.focus(0);
     },
     blur: () => {
-      const { activeElement } = document;
-      if (containerRef.current?.contains(activeElement)) {
-        (activeElement as HTMLElement)?.blur();
+      const container = containerRef.current;
+      const activeElement = container?.ownerDocument.activeElement;
+      if (activeElement && container.contains(activeElement)) {
+        (activeElement as HTMLElement).blur();
       }
     },
   }));

@@ -23,6 +23,32 @@ describe('Range', () => {
     resetWarned();
   });
 
+  it.each([1, 2])('ignores mouse button %i on the rail, handle and track', (button) => {
+    const onBeforeChange = jest.fn();
+    const onChange = jest.fn();
+    const onChangeComplete = jest.fn();
+    const { container } = render(
+      <Slider
+        range={{ draggableTrack: true }}
+        defaultValue={[20, 60]}
+        onBeforeChange={onBeforeChange}
+        onChange={onChange}
+        onChangeComplete={onChangeComplete}
+      />,
+    );
+    for (const part of ['rail', 'handle', 'track']) {
+      const target = container.querySelector(`.rc-slider-${part}`);
+      const event = createEvent.mouseDown(target, { button, clientX: 40 });
+      fireEvent(target, event);
+      expect(event.defaultPrevented).toBe(false);
+      fireEvent.mouseMove(document, { clientX: 50 });
+      fireEvent.mouseUp(document, { button });
+    }
+    expect(onBeforeChange).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onChangeComplete).not.toHaveBeenCalled();
+  });
+
   function doMouseDown(
     container: HTMLElement,
     start: number,
