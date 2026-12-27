@@ -322,14 +322,13 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
     // Order first
     const cloneNextValues = [...nextValues].sort((a, b) => a - b);
 
-    pendingValues.current = cloneNextValues;
-
     // Trigger event if needed
     if (onChange && !isEqual(cloneNextValues, rawValues, true)) {
       onChange(getTriggerValue(cloneNextValues));
     }
 
     // We set this later since it will re-render component immediately
+    pendingValues.current = cloneNextValues;
     setValue(cloneNextValues);
   });
 

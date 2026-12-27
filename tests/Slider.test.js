@@ -803,6 +803,42 @@ describe('Slider', () => {
     expect(onChangeComplete.mock.calls).toEqual([[17]]);
   });
 
+  it('uses the displayed value when a parent releases control before mouseup', () => {
+    const done = jest.fn();
+    const { getByRole, rerender } = render(<Slider value={20} onChangeComplete={done} />);
+    fireEvent.mouseDown(getByRole('slider'), { clientX: 20 });
+    fireEvent.mouseMove(document, { clientX: 60 });
+    rerender(<Slider onChangeComplete={done} />);
+    const displayed = Number(getByRole('slider').getAttribute('aria-valuenow'));
+    fireEvent.mouseUp(document);
+
+    expect(done.mock.calls).toEqual([[displayed]]);
+  });
+
+  it('keeps the last move when a parent releases control in onChange', () => {
+    const onChangeComplete = jest.fn();
+    function Parent() {
+      const [value, setValue] = React.useState(20);
+      return (
+        <Slider
+          value={value}
+          onChange={() => flushSync(() => setValue(undefined))}
+          onChangeComplete={onChangeComplete}
+        />
+      );
+    }
+    const { getByRole } = render(<Parent />);
+    const handle = getByRole('slider');
+    fireEvent.mouseDown(handle, { clientX: 20 });
+    act(() => {
+      fireEvent.mouseMove(document, { clientX: 60 });
+      fireEvent.mouseUp(document);
+    });
+
+    expect(handle).toHaveAttribute('aria-valuenow', '60');
+    expect(onChangeComplete.mock.calls).toEqual([[60]]);
+  });
+
   it('tracks mouse drags in the slider document and cleans up on unmount', () => {
     const frame = document.body.appendChild(document.createElement('iframe'));
     const doc = frame.contentDocument;
