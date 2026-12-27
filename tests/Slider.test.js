@@ -3,6 +3,7 @@ import { act, createEvent, fireEvent, render } from '@testing-library/react';
 import { clsx } from 'clsx';
 import { KeyCode as keyCode, spyElementPrototypes } from '@rc-component/util';
 import React from 'react';
+import { flushSync } from 'react-dom';
 import Slider from '../src/Slider';
 
 describe('Slider', () => {
@@ -726,6 +727,80 @@ describe('Slider', () => {
       clientX: 20,
     });
     expect(onAfterChange).toHaveBeenCalledWith(20);
+  });
+
+  it('completes with the last move when the mouse is released before render', () => {
+    const onChange = jest.fn();
+    const onChangeComplete = jest.fn();
+    const { getByRole } = render(
+      <Slider defaultValue={20} onChange={onChange} onChangeComplete={onChangeComplete} />,
+    );
+    const handle = getByRole('slider');
+    fireEvent.mouseDown(handle, { clientX: 20 });
+    fireEvent.mouseMove(document, { clientX: 40 });
+    act(() => {
+      fireEvent.mouseMove(document, { clientX: 60 });
+      fireEvent.mouseUp(document);
+    });
+
+    expect(onChange).toHaveBeenLastCalledWith(60);
+    expect(handle).toHaveAttribute('aria-valuenow', '60');
+    expect(onChangeComplete.mock.calls).toEqual([[60]]);
+  });
+
+  it('keeps a fixed controlled value when a move and release are batched', () => {
+    const onChangeComplete = jest.fn();
+    const { getByRole } = render(<Slider value={20} onChangeComplete={onChangeComplete} />);
+    fireEvent.mouseDown(getByRole('slider'), { clientX: 20 });
+    act(() => {
+      fireEvent.mouseMove(document, { clientX: 60 });
+      fireEvent.mouseUp(document);
+    });
+
+    expect(onChangeComplete.mock.calls).toEqual([[20]]);
+  });
+
+  it('truncates an insertion to the fixed handle count on immediate release', () => {
+    const onChangeComplete = jest.fn();
+    const { container } = render(
+      <Slider
+        range={{ editable: true }}
+        count={1}
+        defaultValue={[20, 60]}
+        onChangeComplete={onChangeComplete}
+      />,
+    );
+    act(() => {
+      fireEvent.mouseDown(container.querySelector('.rc-slider-rail'), { clientX: 80 });
+      fireEvent.mouseUp(document);
+    });
+
+    expect(onChangeComplete.mock.calls).toEqual([[[20, 60]]]);
+  });
+
+  it('honors a parent taking control during the last move', () => {
+    const onChangeComplete = jest.fn();
+    function Parent() {
+      const [value, setValue] = React.useState(undefined);
+      return (
+        <Slider
+          defaultValue={20}
+          value={value}
+          onChange={() => flushSync(() => setValue(17))}
+          onChangeComplete={onChangeComplete}
+        />
+      );
+    }
+    const { getByRole } = render(<Parent />);
+    const handle = getByRole('slider');
+    fireEvent.mouseDown(handle, { clientX: 20 });
+    act(() => {
+      fireEvent.mouseMove(document, { clientX: 60 });
+      fireEvent.mouseUp(document);
+    });
+
+    expect(handle).toHaveAttribute('aria-valuenow', '17');
+    expect(onChangeComplete.mock.calls).toEqual([[17]]);
   });
 
   it('tracks mouse drags in the slider document and cleans up on unmount', () => {

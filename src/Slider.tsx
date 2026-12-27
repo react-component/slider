@@ -3,6 +3,7 @@ import {
   isReactRenderable,
   useControlledState,
   useEvent,
+  useLayoutEffect,
   warning,
 } from '@rc-component/util';
 import { clsx } from 'clsx';
@@ -261,23 +262,19 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
   );
 
   // ============================ Values ============================
-  const rawValues = React.useMemo(() => {
+  const getRawValues = (input = mergedValue) => {
     const valueList =
-      mergedValue === null || mergedValue === undefined
-        ? []
-        : Array.isArray(mergedValue)
-          ? mergedValue
-          : [mergedValue];
+      input === null || input === undefined ? [] : Array.isArray(input) ? input : [input];
 
     const [val0 = mergedMin] = valueList;
-    let returnValues = mergedValue === null ? [] : [val0];
+    let returnValues = input === null ? [] : [val0];
 
     // Format as range
     if (rangeEnabled) {
       returnValues = [...valueList];
 
       // When count provided or value is `undefined`, we fill values
-      if (count || mergedValue === undefined) {
+      if (count || input === undefined) {
         const pointCount = count !== undefined && count >= 0 ? count + 1 : 2;
         returnValues = returnValues.slice(0, pointCount);
 
@@ -295,7 +292,14 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
     });
 
     return returnValues;
-  }, [mergedValue, rangeEnabled, mergedMin, count, formatValue]);
+  };
+  const rawValues = React.useMemo(getRawValues, [
+    mergedValue,
+    rangeEnabled,
+    mergedMin,
+    count,
+    formatValue,
+  ]);
 
   const [disabled, hasDisabledHandle] = React.useMemo(
     () => getDisabledState(rawValues),
@@ -308,9 +312,17 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
   const getTriggerValue = (triggerValues: number[]) =>
     rangeEnabled ? triggerValues : triggerValues[0];
 
+  // The release can arrive before React commits the last move.
+  const pendingValues = React.useRef<number[] | null>(null);
+  useLayoutEffect(() => {
+    pendingValues.current = null;
+  }, [mergedValue, value]);
+
   const triggerChange = useEvent((nextValues: number[]) => {
     // Order first
     const cloneNextValues = [...nextValues].sort((a, b) => a - b);
+
+    pendingValues.current = cloneNextValues;
 
     // Trigger event if needed
     if (onChange && !isEqual(cloneNextValues, rawValues, true)) {
@@ -337,7 +349,11 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
     }
 
     if (!interrupted) {
-      triggerChangeComplete(getTriggerValue(rawValues));
+      const finishValues =
+        value === undefined && pendingValues.current
+          ? getRawValues(pendingValues.current)
+          : rawValues;
+      triggerChangeComplete(getTriggerValue(finishValues));
     }
   });
 
