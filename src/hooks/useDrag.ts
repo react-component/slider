@@ -267,16 +267,13 @@ function useDrag(
     touchEventTargetRef.current = e.currentTarget;
   };
 
-  // Only return cache value when it mapping with rawValues
+  // Compare frequencies so handle order does not affect the cache check.
   const returnValues = React.useMemo(() => {
-    const sourceValues = [...rawValues].sort((a, b) => a - b);
-    const targetValues = [...cacheValues].sort((a, b) => a - b);
-
     const counts: Record<number, number> = {};
-    targetValues.forEach((val) => {
+    cacheValues.forEach((val) => {
       counts[val] = (counts[val] || 0) + 1;
     });
-    sourceValues.forEach((val) => {
+    rawValues.forEach((val) => {
       counts[val] = (counts[val] || 0) - 1;
     });
 
