@@ -110,7 +110,7 @@ Then open `http://localhost:8000`.
 | `onBeforeChange` | `(value) => void` | - | Deprecated. Use `onChange`. |
 | `onBlur` | `(event) => void` | - | Blur handler. |
 | `onChange` | `(value) => void` | - | Triggered while value changes. |
-| `onChangeComplete` | `(value) => void` | - | Triggered when the interaction ends. For a controlled single slider, this callback is skipped if `value` is still `null` when the interaction ends. |
+| `onChangeComplete` | `(value) => void` | - | Triggered when the interaction ends. For a controlled single slider, a rail click or drag skips this callback if `value` is still `null` on release. Clicking a mark still triggers the callback with the mark’s value. |
 | `onFocus` | `(event) => void` | - | Focus handler. |
 | `prefixCls` | string | `'rc-slider'` | Prefix class name. |
 | `pushable` | boolean \| number | false | Push adjacent handles in range mode. |
