@@ -72,8 +72,8 @@ export interface SliderProps<ValueType = number | number[]> {
   min?: number;
   max?: number;
   step?: number | null;
-  value?: ValueType;
-  defaultValue?: ValueType;
+  value?: ValueType | null;
+  defaultValue?: ValueType | null;
   onChange?: (value: ValueType) => void;
   /** @deprecated It's always better to use `onChange` instead */
   onBeforeChange?: (value: ValueType) => void;
@@ -347,12 +347,15 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
       handlesRef.current!.hideHelp();
     }
 
-    if (!interrupted) {
-      const finishValues =
-        value === undefined && pendingValues.current
-          ? getRawValues(pendingValues.current)
-          : rawValues;
-      triggerChangeComplete(getTriggerValue(finishValues));
+    const finishValues =
+      value === undefined && pendingValues.current
+        ? getRawValues(pendingValues.current)
+        : rawValues;
+    const finishValue = getTriggerValue(finishValues);
+
+    // A single slider that is still controlled with `null` has no value to report
+    if (!interrupted && finishValue !== undefined) {
+      triggerChangeComplete(finishValue);
     }
   });
 

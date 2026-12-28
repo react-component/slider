@@ -748,6 +748,20 @@ describe('Slider', () => {
     expect(onChangeComplete.mock.calls).toEqual([[60]]);
   });
 
+  it('completes the first rail click before an initially empty slider renders its handle', () => {
+    const onChangeComplete = jest.fn();
+    const { container, getByRole } = render(
+      <Slider defaultValue={null} onChangeComplete={onChangeComplete} />,
+    );
+    act(() => {
+      fireEvent.mouseDown(container.querySelector('.rc-slider-rail'), { clientX: 60 });
+      fireEvent.mouseUp(document);
+    });
+
+    expect(getByRole('slider')).toHaveAttribute('aria-valuenow', '60');
+    expect(onChangeComplete.mock.calls).toEqual([[60]]);
+  });
+
   it('keeps a fixed controlled value when a move and release are batched', () => {
     const onChangeComplete = jest.fn();
     const { getByRole } = render(<Slider value={20} onChangeComplete={onChangeComplete} />);
@@ -954,6 +968,41 @@ describe('Slider', () => {
   it('should render Slider with included=false', () => {
     const { asFragment } = render(<Slider included={false} />);
     expect(asFragment().firstChild).toMatchSnapshot();
+  });
+
+  it('removes the active handle when a focused slider is cleared with null', () => {
+    const activeHandleRender = jest.fn((node) => node);
+    const { container, rerender } = render(
+      <Slider value={20} activeHandleRender={activeHandleRender} />,
+    );
+    fireEvent.focus(container.querySelector('.rc-slider-handle'));
+    expect(activeHandleRender).toHaveBeenCalled();
+
+    activeHandleRender.mockClear();
+    rerender(<Slider value={null} activeHandleRender={activeHandleRender} />);
+    expect(container.querySelector('.rc-slider-handle')).toBeFalsy();
+    expect(activeHandleRender).not.toHaveBeenCalled();
+  });
+
+  it('does not complete with undefined when the controlled value stays null', () => {
+    const onChange = jest.fn();
+    const onChangeComplete = jest.fn();
+    const onAfterChange = jest.fn();
+    const { container } = render(
+      <Slider
+        value={null}
+        onChange={onChange}
+        onChangeComplete={onChangeComplete}
+        onAfterChange={onAfterChange}
+      />,
+    );
+
+    const slider = container.querySelector('.rc-slider');
+    fireEvent.mouseDown(slider, { clientX: 20 });
+    fireEvent.mouseUp(slider);
+    expect(onChange).toHaveBeenCalledWith(20);
+    expect(onChangeComplete).not.toHaveBeenCalled();
+    expect(onAfterChange).not.toHaveBeenCalled();
   });
 
   it('tipFormatter should not crash with undefined value', () => {
