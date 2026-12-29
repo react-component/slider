@@ -94,7 +94,7 @@ Then open `http://localhost:8000`.
 | `className` | string | - | Additional class name. |
 | `classNames` | `Partial<Record<'tracks' \| 'track' \| 'rail' \| 'handle' \| 'marks' \| 'mark', string>>` | - | Semantic class names for internal slots. `marks` is the marks container and `mark` is applied to every mark label. |
 | `count` | number | - | Deprecated. Use `range.minCount` or `range.maxCount`. |
-| `defaultValue` | number \| number[] | - | Initial value. |
+| `defaultValue` | number \| number[] \| null | - | Initial value. Use `null` to start with no selection. With a positive `count`, a range is still filled with handles. |
 | `disabled` | boolean \| boolean[] | false | Disable all handles or specific handles. |
 | `dots` | boolean | false | Show dots at each valid step position. |
 | `dotStyle` | React.CSSProperties \| `(dotValue: number) => React.CSSProperties` | - | Style for dots. |
@@ -110,7 +110,7 @@ Then open `http://localhost:8000`.
 | `onBeforeChange` | `(value) => void` | - | Deprecated. Use `onChange`. |
 | `onBlur` | `(event) => void` | - | Blur handler. |
 | `onChange` | `(value) => void` | - | Triggered while value changes. |
-| `onChangeComplete` | `(value) => void` | - | Triggered when interaction completes. |
+| `onChangeComplete` | `(value) => void` | - | Triggered when the interaction ends. For a controlled single slider, a rail click or drag skips this callback if `value` is still `null` on release. Clicking a mark still triggers the callback with the mark’s value. |
 | `onFocus` | `(event) => void` | - | Focus handler. |
 | `prefixCls` | string | `'rc-slider'` | Prefix class name. |
 | `pushable` | boolean \| number | false | Push adjacent handles in range mode. |
@@ -124,7 +124,7 @@ Then open `http://localhost:8000`.
 | `tabIndex` | number \| number[] | 0 | Handle tab index. |
 | `track` | boolean | - | Whether to render track elements. |
 | `trackStyle` | React.CSSProperties \| React.CSSProperties[] | - | Deprecated. Use `styles.track`. |
-| `value` | number \| number[] | - | Controlled value. |
+| `value` | number \| number[] \| null | - | Controlled value. Use `null` to clear the selection. With a positive `count`, a range is still filled with handles. |
 | `vertical` | boolean | false | Render vertically. |
 
 ### RangeConfig

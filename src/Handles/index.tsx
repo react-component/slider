@@ -114,7 +114,7 @@ const Handles = React.forwardRef<HandlesRef, HandlesProps>((props, ref) => {
       })}
 
       {/* Used for render tooltip, this is not a real handle */}
-      {activeHandleRender && activeVisible && (
+      {activeHandleRender && activeVisible && values[activeIndex] !== undefined && (
         <Handle
           key="a11y"
           {...handleProps}
