@@ -469,6 +469,18 @@ describe('Range', () => {
     );
   });
 
+  it('allows an empty initial range and clearing a controlled range with null', () => {
+    const { container, rerender } = render(<Slider range defaultValue={null} />);
+    const handles = container.getElementsByClassName('rc-slider-handle');
+    expect(handles).toHaveLength(0);
+
+    rerender(<Slider range value={[20, 60]} />);
+    expect(handles).toHaveLength(2);
+
+    rerender(<Slider range value={null} />);
+    expect(handles).toHaveLength(0);
+  });
+
   it('should render reverse Range with value correctly', () => {
     const { container } = render(<Slider range value={[0, 50]} reverse />);
 
