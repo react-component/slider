@@ -3,6 +3,52 @@ import type React from 'react';
 import useDrag from '../src/hooks/useDrag';
 
 describe('useDrag', () => {
+  it.each([false, true])('compares repeated drag values with editable=%s', (editable) => {
+    const container = { current: document.createElement('div') };
+    const initial = [10, 10, 30];
+    const { result, rerender } = renderHook(
+      (values: number[]) =>
+        useDrag(
+          container,
+          'ltr',
+          values,
+          0,
+          100,
+          (value) => value,
+          jest.fn(),
+          jest.fn(),
+          jest.fn(),
+          editable,
+          0,
+          () => false,
+        ),
+      { initialProps: initial },
+    );
+
+    act(() => {
+      result.current[4](
+        {
+          currentTarget: container.current,
+          pageX: 0,
+          pageY: 0,
+          stopPropagation: jest.fn(),
+        } as unknown as React.MouseEvent,
+        0,
+      );
+    });
+    rerender([30, 10, 10]);
+    expect(result.current[3]).toBe(initial);
+
+    const oneMissing = [30, 10];
+    rerender(oneMissing);
+    expect(result.current[3]).toBe(editable ? initial : oneMissing);
+
+    const changed = [30, 30, 10];
+    rerender(changed);
+    expect(result.current[3]).toBe(changed);
+    fireEvent.mouseUp(document);
+  });
+
   it('should ignore mouse movement when the container is no longer available', () => {
     const containerRef: React.RefObject<HTMLDivElement | null> = {
       current: document.createElement('div'),
