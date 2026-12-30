@@ -1402,6 +1402,25 @@ describe('Range', () => {
       },
     );
 
+    it('keeps tiny marks selectable beyond the precision of toFixed', () => {
+      const onChange = jest.fn();
+      const { getByText } = render(
+        <Slider
+          range
+          step={null}
+          defaultValue={[0, 1e-101]}
+          disabled={[false, true]}
+          allowCross={false}
+          pushable={1e-102}
+          marks={{ 0: 'Start', [5e-102]: 'Target', [1e-101]: 'End' }}
+          onChange={onChange}
+        />,
+      );
+
+      fireEvent.click(getByText('Target'));
+      expect(onChange).toHaveBeenCalledWith([5e-102, 1e-101]);
+    });
+
     it('respects pushable boundaries around disabled handles', () => {
       const onChange = jest.fn();
       const { container } = render(
