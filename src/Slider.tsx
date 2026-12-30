@@ -709,8 +709,21 @@ if (process.env.NODE_ENV !== 'production') {
  */
 type NoInferType<T> = [T][T extends any ? 0 : never];
 
-const TypedSlider = Slider as unknown as (<ValueType extends number | number[] = number | number[]>(
-  props: SliderProps<NoInferType<ValueType>> & React.RefAttributes<SliderRef>,
-) => React.ReactElement) & { displayName?: string };
+/** Ties `range` to the value type: `number[]` needs range mode, `number` excludes it. */
+type RangeProps<ValueType> = [ValueType] extends [number]
+  ? { range?: false }
+  : [ValueType] extends [number[]]
+    ? { range: true | RangeConfig }
+    : { range?: boolean | RangeConfig };
 
-export default TypedSlider;
+interface SliderComponent extends React.ForwardRefExoticComponent<
+  SliderProps & React.RefAttributes<SliderRef>
+> {
+  <ValueType extends number | number[] = number | number[]>(
+    props: Omit<SliderProps<NoInferType<ValueType>>, 'range'> &
+      RangeProps<NoInferType<ValueType>> &
+      React.RefAttributes<SliderRef>,
+  ): React.ReactElement;
+}
+
+export default Slider as SliderComponent;

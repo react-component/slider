@@ -54,7 +54,7 @@ Online preview: https://slider.react-component.vercel.app/
 
 ### Set the value type in TypeScript
 
-`value` and the change callbacks use `number | number[]` by default. Pass `number` for a single slider or `number[]` for a range:
+`value` and the change callbacks use `number | number[]` by default. Pass `number` for a single slider, or `number[]` together with `range` for a range slider:
 
 ```tsx pure
 const [value, setValue] = React.useState(30);

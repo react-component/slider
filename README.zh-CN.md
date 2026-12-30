@@ -54,7 +54,7 @@ export default () => (
 
 ### 在 TypeScript 中指定值类型
 
-`value` 和变更回调的类型默认为 `number | number[]`。单滑块可传入 `number`，范围滑块可传入 `number[]`：
+`value` 和变更回调的类型默认为 `number | number[]`。单滑块可传入 `number`，范围滑块可传入 `number[]` 并同时设置 `range`：
 
 ```tsx pure
 const [value, setValue] = React.useState(30);
