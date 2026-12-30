@@ -49,6 +49,30 @@ describe('Range', () => {
     expect(onChangeComplete).not.toHaveBeenCalled();
   });
 
+  it('accepts a value type for single and range sliders', () => {
+    const onSingleChange = jest.fn((value: number) => value.toFixed(1));
+    const onRangeChange = jest.fn((value: number[]) => value.join('-'));
+    const { container } = render(
+      <>
+        <Slider<number> defaultValue={20} onChange={onSingleChange} />
+        <Slider<number[]> range defaultValue={[40, 60]} onChange={onRangeChange} />
+      </>,
+    );
+    const [single, rangeStart] = Array.from(container.querySelectorAll('.rc-slider-handle'));
+
+    fireEvent.keyDown(single, { keyCode: keyCode.RIGHT });
+    expect(onSingleChange).toHaveReturnedWith('21.0');
+
+    fireEvent.keyDown(rangeStart, { keyCode: keyCode.RIGHT });
+    expect(onRangeChange).toHaveReturnedWith('41-60');
+
+    // Checked by `tsc`: the value has to match the value type
+    // @ts-expect-error
+    <Slider<number> value={[20, 40]} />;
+    // @ts-expect-error
+    <Slider<number[]> value={20} />;
+  });
+
   function doMouseDown(
     container: HTMLElement,
     start: number,

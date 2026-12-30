@@ -52,6 +52,16 @@ export default () => (
 
 在线预览：https://slider.react-component.vercel.app/
 
+### 在 TypeScript 中指定值类型
+
+`value` 和变更回调的类型默认为 `number | number[]`。单滑块可传入 `number`，范围滑块可传入 `number[]`：
+
+```tsx pure
+const [value, setValue] = React.useState(30);
+
+<Slider<number> value={value} onChange={setValue} />;
+```
+
 ### 拖动滑块手柄时显示提示
 
 将 [TooltipSlider 示例](./docs/examples/components/TooltipSlider.tsx) 复制到项目中，并在滑块组件之外安装 `@rc-component/tooltip` 和 `@rc-component/util`。示例通过 `handleRender` 包装原有手柄，并在数值变化时重新对齐提示。

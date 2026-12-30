@@ -703,4 +703,14 @@ if (process.env.NODE_ENV !== 'production') {
   Slider.displayName = 'Slider';
 }
 
-export default Slider;
+/**
+ * Keeps TypeScript from inferring `ValueType` from the props, so that the callbacks receive
+ * `number | number[]` unless a value type is passed, as in `<Slider<number> />`.
+ */
+type NoInferType<T> = [T][T extends any ? 0 : never];
+
+const TypedSlider = Slider as unknown as (<ValueType extends number | number[] = number | number[]>(
+  props: SliderProps<NoInferType<ValueType>> & React.RefAttributes<SliderRef>,
+) => React.ReactElement) & { displayName?: string };
+
+export default TypedSlider;
