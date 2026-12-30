@@ -792,15 +792,18 @@ describe('Slider', () => {
     expect(onChangeComplete.mock.calls).toEqual([[[20, 60]]]);
   });
 
-  it('honors a parent taking control during the last move', () => {
+  it.each([
+    { action: 'takes', from: undefined, to: 17, expected: 17 },
+    { action: 'releases', from: 20, to: undefined, expected: 60 },
+  ])('reports $expected when a parent $action control mid-drag', ({ from, to, expected }) => {
     const onChangeComplete = jest.fn();
     function Parent() {
-      const [value, setValue] = React.useState(undefined);
+      const [value, setValue] = React.useState(from);
       return (
         <Slider
-          defaultValue={20}
+          defaultValue={from === undefined ? 20 : undefined}
           value={value}
-          onChange={() => flushSync(() => setValue(17))}
+          onChange={() => flushSync(() => setValue(to))}
           onChangeComplete={onChangeComplete}
         />
       );
@@ -813,8 +816,8 @@ describe('Slider', () => {
       fireEvent.mouseUp(document);
     });
 
-    expect(handle).toHaveAttribute('aria-valuenow', '17');
-    expect(onChangeComplete.mock.calls).toEqual([[17]]);
+    expect(handle).toHaveAttribute('aria-valuenow', String(expected));
+    expect(onChangeComplete.mock.calls).toEqual([[expected]]);
   });
 
   it('uses the displayed value when a parent releases control before mouseup', () => {
@@ -827,30 +830,6 @@ describe('Slider', () => {
     fireEvent.mouseUp(document);
 
     expect(done.mock.calls).toEqual([[displayed]]);
-  });
-
-  it('keeps the last move when a parent releases control in onChange', () => {
-    const onChangeComplete = jest.fn();
-    function Parent() {
-      const [value, setValue] = React.useState(20);
-      return (
-        <Slider
-          value={value}
-          onChange={() => flushSync(() => setValue(undefined))}
-          onChangeComplete={onChangeComplete}
-        />
-      );
-    }
-    const { getByRole } = render(<Parent />);
-    const handle = getByRole('slider');
-    fireEvent.mouseDown(handle, { clientX: 20 });
-    act(() => {
-      fireEvent.mouseMove(document, { clientX: 60 });
-      fireEvent.mouseUp(document);
-    });
-
-    expect(handle).toHaveAttribute('aria-valuenow', '60');
-    expect(onChangeComplete.mock.calls).toEqual([[60]]);
   });
 
   it('tracks mouse drags in the slider document and cleans up on unmount', () => {
