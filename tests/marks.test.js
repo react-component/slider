@@ -51,46 +51,162 @@ describe('marks', () => {
     expect(onChangeComplete).toHaveBeenCalledWith(30);
   });
 
-  it('should select marks with Enter and Space', () => {
+  it('should select focused marks with Enter and Space only', () => {
     const onChange = jest.fn();
     const onChangeComplete = jest.fn();
-    const { container, getByRole } = render(
+    const { getByRole } = render(
       <Slider
-        marks={{ 0: 'Start', 30: 'Middle', 100: 'End' }}
+        marks={{ 30: 'Middle', 100: 'End' }}
         onChange={onChange}
         onChangeComplete={onChangeComplete}
       />,
     );
+    const middle = getByRole('button', { name: 'Middle' });
+    const end = getByRole('button', { name: 'End' });
+    const handle = getByRole('slider');
 
-    const middleMark = getByRole('button', { name: 'Middle' });
-    const endMark = getByRole('button', { name: 'End' });
+    expect(middle).toHaveAttribute('tabindex', '0');
+    middle.focus();
+    expect(fireEvent.keyDown(middle, { key: 'ArrowRight' })).toBe(true);
+    expect(handle).toHaveAttribute('aria-valuenow', '0');
+    expect(fireEvent.keyDown(middle, { key: 'Enter' })).toBe(false);
+    expect(handle).toHaveAttribute('aria-valuenow', '30');
+    expect(middle).toHaveFocus();
 
-    expect(fireEvent.keyDown(middleMark, { key: 'Enter', keyCode: 13, which: 13 })).toBe(false);
-    expect(container.getElementsByClassName('rc-slider-handle')[0]).toHaveAttribute(
-      'aria-valuenow',
-      '30',
-    );
-    expect(fireEvent.keyDown(endMark, { key: ' ', keyCode: 32, which: 32 })).toBe(false);
-    expect(container.getElementsByClassName('rc-slider-handle')[0]).toHaveAttribute(
-      'aria-valuenow',
-      '100',
-    );
-    expect(onChange).toHaveBeenNthCalledWith(1, 30);
-    expect(onChange).toHaveBeenNthCalledWith(2, 100);
-    expect(onChangeComplete).toHaveBeenNthCalledWith(1, 30);
-    expect(onChangeComplete).toHaveBeenNthCalledWith(2, 100);
+    end.focus();
+    expect(fireEvent.keyDown(end, { key: ' ' })).toBe(false);
+    expect(handle).toHaveAttribute('aria-valuenow', '100');
+    expect(end).toHaveFocus();
+    expect(onChange.mock.calls).toEqual([[30], [100]]);
+    expect(onChangeComplete.mock.calls).toEqual([[30], [100]]);
   });
 
-  it('should expose disabled marks without adding them to the tab order', () => {
+  it('should exclude disabled marks from the tab order and ignore activation', () => {
     const onChange = jest.fn();
-    const { getByRole } = render(<Slider disabled marks={{ 30: 'Middle' }} onChange={onChange} />);
-
+    const onChangeComplete = jest.fn();
+    const { getByRole } = render(
+      <Slider
+        disabled
+        marks={{ 30: 'Middle' }}
+        onChange={onChange}
+        onChangeComplete={onChangeComplete}
+      />,
+    );
     const mark = getByRole('button', { name: 'Middle' });
 
     expect(mark).toHaveAttribute('aria-disabled', 'true');
     expect(mark).toHaveAttribute('tabindex', '-1');
-    fireEvent.keyDown(mark, { key: 'Enter', keyCode: 13, which: 13 });
+    expect(fireEvent.keyDown(mark, { key: 'Enter' })).toBe(true);
+    expect(fireEvent.keyDown(mark, { key: ' ' })).toBe(true);
+    fireEvent.click(mark);
     expect(onChange).not.toHaveBeenCalled();
+    expect(onChangeComplete).not.toHaveBeenCalled();
+  });
+
+  it('should still allow clicks on styled labels when keyboard is false', () => {
+    const onChange = jest.fn();
+    const { getByRole, getByText } = render(
+      <Slider keyboard={false} marks={{ 30: <strong>Middle</strong> }} onChange={onChange} />,
+    );
+    const mark = getByRole('button', { name: 'Middle' });
+
+    expect(mark).toHaveAttribute('tabindex', '-1');
+    expect(mark).not.toHaveAttribute('aria-disabled');
+    expect(fireEvent.keyDown(mark, { key: 'Enter' })).toBe(true);
+    expect(fireEvent.keyDown(mark, { key: ' ' })).toBe(true);
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(getByText('Middle'));
+    expect(onChange).toHaveBeenCalledWith(30);
+  });
+
+  it('should leave keyboard and click activation to controls inside a mark', () => {
+    const onChange = jest.fn();
+    const onClick = jest.fn();
+    const label = (
+      <button type="button" onClick={onClick}>
+        <strong>Details</strong>
+      </button>
+    );
+    const { getByRole, getByText } = render(<Slider marks={{ 30: label }} onChange={onChange} />);
+    const text = getByText('Details');
+    const button = getByRole('button', { name: 'Details' });
+
+    expect(button.parentElement).not.toHaveAttribute('tabindex');
+    button.focus();
+    expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(true);
+    expect(fireEvent.keyDown(button, { key: ' ' })).toBe(true);
+    fireEvent.click(text);
+    expect(button).toHaveFocus();
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('should support semantic classNames and styles for marks and mark', () => {
+    const marks = {
+      0: '0',
+      30: { label: '30', style: { color: 'rgb(255, 0, 0)', left: '10%' } },
+      100: '100',
+    };
+
+    const { container } = render(
+      <Slider
+        range
+        value={[0, 30]}
+        marks={marks}
+        classNames={{ marks: 'custom-marks', mark: 'custom-mark' }}
+        styles={{
+          marks: { fontSize: 20 },
+          mark: { color: 'rgb(0, 0, 255)', fontWeight: 'bold', left: '99%', transform: 'none' },
+        }}
+      />,
+    );
+
+    const marksNode = container.querySelector('.rc-slider-mark');
+    expect(marksNode).toHaveClass('custom-marks');
+    expect(marksNode).toHaveStyle({ fontSize: '20px' });
+
+    const markTexts = container.querySelectorAll('.rc-slider-mark-text');
+    expect(markTexts).toHaveLength(3);
+    markTexts.forEach((node) => {
+      expect(node).toHaveClass('custom-mark');
+      expect(node).toHaveStyle({ fontWeight: 'bold' });
+    });
+
+    // Active state is kept alongside semantic className
+    expect(markTexts[0]).toHaveClass('rc-slider-mark-text-active');
+    expect(markTexts[1]).toHaveClass('rc-slider-mark-text-active');
+    expect(markTexts[2]).not.toHaveClass('rc-slider-mark-text-active');
+
+    // Positioning is kept over semantic styles
+    expect(markTexts[0]).toHaveStyle({
+      left: '0%',
+      transform: 'translateX(-50%)',
+      color: 'rgb(0, 0, 255)',
+    });
+    expect(markTexts[2]).toHaveStyle({
+      left: '100%',
+      transform: 'translateX(-50%)',
+      color: 'rgb(0, 0, 255)',
+    });
+
+    // Per mark style has the highest priority
+    expect(markTexts[1]).toHaveStyle({ color: 'rgb(255, 0, 0)', left: '10%' });
+  });
+
+  it('should keep vertical positioning with semantic mark styles', () => {
+    const { container } = render(
+      <Slider
+        vertical
+        marks={{ 20: '20' }}
+        styles={{ mark: { bottom: 0, color: 'rgb(0, 128, 0)' } }}
+      />,
+    );
+    const markText = container.querySelector('.rc-slider-mark-text');
+    expect(markText).toHaveStyle({
+      bottom: '20%',
+      transform: 'translateY(50%)',
+      color: 'rgb(0, 128, 0)',
+    });
   });
 
   // TODO: not implement yet

@@ -1,4 +1,11 @@
-import { isEqual, useControlledState, useEvent, warning } from '@rc-component/util';
+import {
+  isEqual,
+  isReactRenderable,
+  useControlledState,
+  useEvent,
+  useLayoutEffect,
+  warning,
+} from '@rc-component/util';
 import { clsx } from 'clsx';
 import * as React from 'react';
 import Handles, { type HandlesProps, type HandlesRef } from './Handles';
@@ -65,8 +72,8 @@ export interface SliderProps<ValueType = number | number[]> {
   min?: number;
   max?: number;
   step?: number | null;
-  value?: ValueType;
-  defaultValue?: ValueType;
+  value?: ValueType | null;
+  defaultValue?: ValueType | null;
   onChange?: (value: ValueType) => void;
   /** @deprecated It's always better to use `onChange` instead */
   onBeforeChange?: (value: ValueType) => void;
@@ -109,6 +116,7 @@ export interface SliderProps<ValueType = number | number[]> {
   ariaLabelledByForHandle?: string | string[];
   ariaDescribedByForHandle?: string | string[];
   ariaRequired?: boolean;
+  ariaInvalid?: boolean;
   ariaValueTextFormatterForHandle?: AriaValueFormat | AriaValueFormat[];
 }
 
@@ -178,6 +186,7 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
     ariaLabelledByForHandle,
     ariaDescribedByForHandle,
     ariaRequired,
+    ariaInvalid,
     ariaValueTextFormatterForHandle,
   } = props;
 
@@ -234,7 +243,7 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
 
         return markObj;
       })
-      .filter(({ label }) => label || typeof label === 'number')
+      .filter(({ label }) => isReactRenderable(label))
       .sort((a, b) => a.value - b.value);
   }, [marks]);
 
@@ -253,23 +262,19 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
   );
 
   // ============================ Values ============================
-  const rawValues = React.useMemo(() => {
+  const getRawValues = (input = mergedValue) => {
     const valueList =
-      mergedValue === null || mergedValue === undefined
-        ? []
-        : Array.isArray(mergedValue)
-          ? mergedValue
-          : [mergedValue];
+      input === null || input === undefined ? [] : Array.isArray(input) ? input : [input];
 
     const [val0 = mergedMin] = valueList;
-    let returnValues = mergedValue === null ? [] : [val0];
+    let returnValues = input === null ? [] : [val0];
 
     // Format as range
     if (rangeEnabled) {
       returnValues = [...valueList];
 
       // When count provided or value is `undefined`, we fill values
-      if (count || mergedValue === undefined) {
+      if (count || input === undefined) {
         const pointCount = count !== undefined && count >= 0 ? count + 1 : 2;
         returnValues = returnValues.slice(0, pointCount);
 
@@ -287,7 +292,14 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
     });
 
     return returnValues;
-  }, [mergedValue, rangeEnabled, mergedMin, count, formatValue]);
+  };
+  const rawValues = React.useMemo(getRawValues, [
+    mergedValue,
+    rangeEnabled,
+    mergedMin,
+    count,
+    formatValue,
+  ]);
 
   const [disabled, hasDisabledHandle] = React.useMemo(
     () => getDisabledState(rawValues),
@@ -300,6 +312,12 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
   const getTriggerValue = (triggerValues: number[]) =>
     rangeEnabled ? triggerValues : triggerValues[0];
 
+  // The release can arrive before React commits the last move.
+  const pendingValues = React.useRef<number[] | null>(null);
+  useLayoutEffect(() => {
+    pendingValues.current = null;
+  }, [mergedValue, value]);
+
   const triggerChange = useEvent((nextValues: number[]) => {
     // Order first
     const cloneNextValues = [...nextValues].sort((a, b) => a - b);
@@ -310,22 +328,35 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
     }
 
     // We set this later since it will re-render component immediately
+    pendingValues.current = cloneNextValues;
     setValue(cloneNextValues);
   });
 
-  const finishChange = useEvent((draggingDelete?: boolean) => {
-    // Trigger from `useDrag` will tell if it's a delete action
-    if (draggingDelete) {
-      handlesRef.current!.hideHelp();
-    }
-
-    const finishValue = getTriggerValue(rawValues);
+  const triggerChangeComplete = (finishValue: number | number[]) => {
     onAfterChange?.(finishValue);
     warning(
       !onAfterChange,
       '[rc-slider] `onAfterChange` is deprecated. Please use `onChangeComplete` instead.',
     );
     onChangeComplete?.(finishValue);
+  };
+
+  const finishChange = useEvent((draggingDelete?: boolean, interrupted?: boolean) => {
+    // Trigger from `useDrag` will tell if it's a delete action
+    if (draggingDelete) {
+      handlesRef.current!.hideHelp();
+    }
+
+    const finishValues =
+      value === undefined && pendingValues.current
+        ? getRawValues(pendingValues.current)
+        : rawValues;
+    const finishValue = getTriggerValue(finishValues);
+
+    // A single slider that is still controlled with `null` has no value to report
+    if (!interrupted && finishValue !== undefined) {
+      triggerChangeComplete(finishValue);
+    }
   });
 
   const onDelete = (index: number) => {
@@ -336,12 +367,14 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
     const cloneNextValues = [...rawValues];
     cloneNextValues.splice(index, 1);
 
-    onBeforeChange?.(getTriggerValue(cloneNextValues));
+    const nextValue = getTriggerValue(cloneNextValues);
+    onBeforeChange?.(nextValue);
     triggerChange(cloneNextValues);
 
     const nextFocusIndex = Math.max(0, index - 1);
     handlesRef.current!.hideHelp();
     handlesRef.current!.focus(nextFocusIndex);
+    triggerChangeComplete(nextValue);
   };
 
   const [draggingIndex, draggingValue, draggingDelete, cacheValues, onStartDrag] = useDrag(
@@ -395,13 +428,32 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
       });
 
       let focusIndex: number;
+      let valueOffset = 0;
 
-      if (effectiveRangeEditable && valueDist !== 0 && (!maxCount || rawValues.length < maxCount)) {
+      if (!rawValues.length) {
+        cloneNextValues.push(newValue);
+        focusIndex = 0;
+      } else if (
+        effectiveRangeEditable &&
+        valueDist !== 0 &&
+        (!maxCount || rawValues.length < maxCount)
+      ) {
         cloneNextValues.splice(valueBeforeIndex + 1, 0, newValue);
         focusIndex = valueBeforeIndex + 1;
       } else {
-        cloneNextValues[valueIndex] = newValue;
+        valueOffset = newValue - rawValues[valueIndex];
         focusIndex = valueIndex;
+      }
+
+      if (rawValues.length) {
+        // Keep track clicks consistent with drag and keyboard constraints.
+        const { values: nextValues } = offsetValues(
+          cloneNextValues,
+          valueOffset,
+          focusIndex,
+          'dist',
+        );
+        cloneNextValues.splice(0, cloneNextValues.length, ...nextValues);
       }
 
       // Fill value to match default 2 (only when `rawValues` is empty)
@@ -414,23 +466,21 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
       triggerChange(cloneNextValues);
 
       if (e) {
-        (document.activeElement as HTMLElement)?.blur?.();
+        (e.currentTarget.ownerDocument.activeElement as HTMLElement)?.blur?.();
         handlesRef.current!.focus(focusIndex);
         onStartDrag(e, focusIndex, cloneNextValues);
       } else {
         // https://github.com/ant-design/ant-design/issues/49997
-        onAfterChange?.(nextValue);
-        warning(
-          !onAfterChange,
-          '[rc-slider] `onAfterChange` is deprecated. Please use `onChangeComplete` instead.',
-        );
-        onChangeComplete?.(nextValue);
+        triggerChangeComplete(nextValue);
       }
     }
   };
 
   // ============================ Click =============================
   const onSliderMouseDown: React.MouseEventHandler<HTMLDivElement> = (e) => {
+    if (e.button !== 0) {
+      return;
+    }
     e.preventDefault();
 
     const { width, height, left, top, bottom, right } =
@@ -499,6 +549,9 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
   }, [rangeDraggableTrack, mergedStep]);
 
   const onStartMove: OnStartMove = useEvent((e, valueIndex) => {
+    if ('button' in e && e.button !== 0) {
+      return;
+    }
     onStartDrag(e, valueIndex);
 
     onBeforeChange?.(getTriggerValue(rawValues));
@@ -536,9 +589,10 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
       handlesRef.current!.focus(0);
     },
     blur: () => {
-      const { activeElement } = document;
-      if (containerRef.current?.contains(activeElement)) {
-        (activeElement as HTMLElement)?.blur();
+      const container = containerRef.current;
+      const activeElement = container?.ownerDocument.activeElement;
+      if (activeElement && container.contains(activeElement)) {
+        (activeElement as HTMLElement).blur();
       }
     },
   }));
@@ -569,6 +623,7 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
       ariaLabelledByForHandle,
       ariaDescribedByForHandle,
       ariaRequired,
+      ariaInvalid,
       ariaValueTextFormatterForHandle,
       styles: styles || {},
       classNames: classNames || {},
@@ -590,6 +645,7 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
       ariaLabelledByForHandle,
       ariaDescribedByForHandle,
       ariaRequired,
+      ariaInvalid,
       ariaValueTextFormatterForHandle,
       styles,
       classNames,

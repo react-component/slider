@@ -1,8 +1,11 @@
+import { KeyCode, useLayoutEffect } from '@rc-component/util';
 import { clsx } from 'clsx';
-import { KeyCode } from '@rc-component/util';
 import * as React from 'react';
 import SliderContext from '../context';
 import { getDirectionStyle } from '../util';
+
+const controlSelector =
+  'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable]:not([contenteditable="false"]), [role="button"], [role="link"]';
 
 export interface MarkProps {
   prefixCls: string;
@@ -14,33 +17,63 @@ export interface MarkProps {
 
 const Mark: React.FC<MarkProps> = (props) => {
   const { prefixCls, style, children, value, onClick } = props;
-  const { min, max, direction, disabled, includedStart, includedEnd, included } =
-    React.useContext(SliderContext);
+  const {
+    min,
+    max,
+    direction,
+    disabled,
+    keyboard,
+    includedStart,
+    includedEnd,
+    included,
+    classNames,
+    styles,
+  } = React.useContext(SliderContext);
 
   const textCls = `${prefixCls}-text`;
+
+  // Let interactive labels own their focus instead of nesting controls in a button.
+  const markRef = React.useRef<HTMLSpanElement>(null);
+  const [hasControl, setHasControl] = React.useState(false);
+  useLayoutEffect(() => {
+    const mark = markRef.current;
+    setHasControl(!!mark?.firstElementChild && !!mark.querySelector(controlSelector));
+  }, [children]);
+
+  const keyboardEnabled = !disabled && keyboard && !hasControl;
 
   // ============================ Offset ============================
   const positionStyle = getDirectionStyle(direction, value, min, max);
 
   return (
     <span
-      role="button"
-      tabIndex={disabled ? -1 : 0}
-      aria-disabled={disabled || undefined}
-      className={clsx(textCls, {
+      ref={markRef}
+      role={hasControl ? undefined : 'button'}
+      tabIndex={hasControl ? undefined : keyboardEnabled ? 0 : -1}
+      aria-disabled={(disabled && !hasControl) || undefined}
+      className={clsx(textCls, classNames.mark, {
         [`${textCls}-active`]: included && includedStart <= value && value <= includedEnd,
       })}
-      style={{ ...positionStyle, ...style }}
+      // Semantic styles < position < per mark `style`
+      style={{ ...styles.mark, ...positionStyle, ...style }}
       onMouseDown={(e) => {
         e.stopPropagation();
       }}
-      onClick={() => {
-        if (!disabled) {
+      onClick={(event) => {
+        if (disabled) {
+          return;
+        }
+        const control = (event.target as Element).closest(controlSelector);
+        if (control === event.currentTarget || !event.currentTarget.contains(control)) {
           onClick(value);
         }
       }}
       onKeyDown={(event) => {
-        if (!disabled && (event.which === KeyCode.ENTER || event.which === KeyCode.SPACE)) {
+        if (!keyboardEnabled || event.target !== event.currentTarget) {
+          return;
+        }
+        const { key, which } = event;
+        if (key === 'Enter' || key === ' ' || which === KeyCode.ENTER || which === KeyCode.SPACE) {
           event.preventDefault();
           onClick(value);
         }

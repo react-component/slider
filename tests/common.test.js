@@ -1,6 +1,6 @@
 /* eslint-disable max-len, no-undef */
 import '@testing-library/jest-dom';
-import { createEvent, fireEvent, render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { KeyCode, spyElementPrototypes } from '@rc-component/util';
 import React from 'react';
 import Slider from '../src';
@@ -52,7 +52,7 @@ describe('Common', () => {
 
   it('should render normally when `dots=true` and `step=null`', () => {
     const { container } = render(<Slider step={null} dots />);
-    expect(() => container).not.toThrowError();
+    expect(() => container).not.toThrow();
   });
 
   it('should render dots correctly when dotStyle is dynamic`', () => {
@@ -264,16 +264,15 @@ describe('Common', () => {
     const { container } = render(<Slider />);
     const leftHandle = container.getElementsByClassName('rc-slider-handle')[0];
 
-    const mouseDown = createEvent.mouseDown(leftHandle);
-    mouseDown.pageX = 5;
+    fireEvent.mouseDown(leftHandle, { clientX: 5 });
 
     expect(container.getElementsByClassName('rc-slider-handle')[0]).toHaveAttribute(
       'aria-valuenow',
       '0',
     );
 
-    const mouseMove = createEvent.mouseMove(leftHandle);
-    mouseMove.pageX = 0;
+    fireEvent.mouseMove(document, { clientX: 0 });
+    fireEvent.mouseUp(document);
 
     expect(container.getElementsByClassName('rc-slider-handle')[0]).toHaveAttribute(
       'aria-valuenow',

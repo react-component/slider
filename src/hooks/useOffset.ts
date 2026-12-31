@@ -30,6 +30,12 @@ export type OffsetValues = (
   values: number[];
 };
 
+export const getDecimal = (num: number) => {
+  const [base, exponent = '0'] = String(num).split('e');
+  const decimal = (base.split('.')[1] || '').length - Number(exponent);
+  return Math.min(Math.max(decimal, 0), 100);
+};
+
 /**
  * Get the effective moving range for a handle.
  * Disabled handles are treated as fixed anchors, and `pushable` is applied as the gap
@@ -79,20 +85,19 @@ export const getClosestEnabledHandleIndex = (
 ) => {
   let closestIndex = -1;
   let closestDist = max - min;
+  let bounds: [number, number] | undefined;
 
   values.forEach((value, index) => {
     if (isHandleDisabled(index)) {
+      bounds = undefined;
       return;
     }
 
-    const [minBound, maxBound] = getDisabledBoundaryValues(
-      values,
-      index,
-      min,
-      max,
-      pushable,
-      isHandleDisabled,
-    );
+    // Consecutive enabled handles share the same pair of disabled anchors.
+    if (!bounds) {
+      bounds = getDisabledBoundaryValues(values, index, min, max, pushable, isHandleDisabled);
+    }
+    const [minBound, maxBound] = bounds;
 
     if (minBound <= targetValue && targetValue <= maxBound) {
       const dist = Math.abs(targetValue - value);
@@ -126,7 +131,6 @@ export default function useOffset(
         const stepValue = min + Math.round((formatRangeValue(val) - min) / step) * step;
 
         // Cut number in case to be like 0.30000000000000004
-        const getDecimal = (num: number) => (String(num).split('.')[1] || '').length;
         const maxDecimal = Math.max(getDecimal(step), getDecimal(max), getDecimal(min));
         const fixedValue = Number(stepValue.toFixed(maxDecimal));
 
@@ -143,8 +147,9 @@ export default function useOffset(
 
       // List align values
       const alignValues = markList.map<number>((mark) => mark.value);
-      if (step !== null) {
-        alignValues.push(formatStepValue(val));
+      const stepValue = formatStepValue(val);
+      if (stepValue !== null) {
+        alignValues.push(stepValue);
       }
 
       // min & max
@@ -164,7 +169,7 @@ export default function useOffset(
 
       return closeValue;
     },
-    [min, max, markList, step, formatRangeValue, formatStepValue],
+    [min, max, markList, formatRangeValue, formatStepValue],
   );
 
   // ========================== Offset ==========================
@@ -266,8 +271,17 @@ export default function useOffset(
     };
   };
 
-  const needPush = (dist: number) => {
-    return (pushable === null && dist === 0) || (typeof pushable === 'number' && dist < pushable);
+  const needPush = (startValue: number, endValue: number) => {
+    const dist = endValue - startValue;
+    // Aligned decimal values can subtract to just below the configured gap.
+    const tolerance =
+      Number.EPSILON *
+      Math.max(Math.abs(startValue), Math.abs(endValue), Math.abs(Number(pushable)));
+
+    return (
+      (pushable === null && dist === 0) ||
+      (typeof pushable === 'number' && dist < pushable - tolerance)
+    );
   };
 
   // Values
@@ -322,7 +336,7 @@ export default function useOffset(
           break;
         }
         let changed = true;
-        while (needPush(nextValues[i] - nextValues[i - 1]) && changed) {
+        while (needPush(nextValues[i - 1], nextValues[i]) && changed) {
           ({ value: nextValues[i], changed } = offsetChangedValue(nextValues, 1, i));
         }
         const [, itemMaxBound] = getDisabledBoundaryValues(
@@ -342,7 +356,7 @@ export default function useOffset(
           break;
         }
         let changed = true;
-        while (needPush(nextValues[i] - nextValues[i - 1]) && changed) {
+        while (needPush(nextValues[i - 1], nextValues[i]) && changed) {
           ({ value: nextValues[i - 1], changed } = offsetChangedValue(nextValues, -1, i - 1));
         }
         const [itemMinBound] = getDisabledBoundaryValues(
@@ -363,7 +377,7 @@ export default function useOffset(
           continue;
         }
         let changed = true;
-        while (needPush(nextValues[i] - nextValues[i - 1]) && changed) {
+        while (needPush(nextValues[i - 1], nextValues[i]) && changed) {
           ({ value: nextValues[i - 1], changed } = offsetChangedValue(nextValues, -1, i - 1));
         }
         const [itemMinBound] = getDisabledBoundaryValues(
@@ -383,7 +397,7 @@ export default function useOffset(
           continue;
         }
         let changed = true;
-        while (needPush(nextValues[i + 1] - nextValues[i]) && changed) {
+        while (needPush(nextValues[i], nextValues[i + 1]) && changed) {
           ({ value: nextValues[i + 1], changed } = offsetChangedValue(nextValues, 1, i + 1));
         }
         const [, itemMaxBound] = getDisabledBoundaryValues(
