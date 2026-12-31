@@ -1,6 +1,6 @@
 /* eslint-disable max-len, no-undef */
 import '@testing-library/jest-dom';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { spyElementPrototypes } from '@rc-component/util';
 import React from 'react';
 import Slider from '../src';
@@ -139,6 +139,81 @@ describe('marks', () => {
     expect(button).toHaveFocus();
     expect(onClick).toHaveBeenCalledTimes(1);
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('should keep a mark active when its text has a negative tab index', () => {
+    const onChange = jest.fn();
+    const { getByRole, getByText } = render(
+      <Slider value={0} marks={{ 30: <span tabIndex={-1}>Middle</span> }} onChange={onChange} />,
+    );
+    const mark = getByRole('button', { name: 'Middle' });
+
+    expect(mark).toHaveAttribute('tabindex', '0');
+    mark.focus();
+    expect(fireEvent.keyDown(mark, { key: 'Enter' })).toBe(false);
+    expect(mark).toHaveFocus();
+    fireEvent.click(getByText('Middle'));
+    expect(onChange.mock.calls).toEqual([[30], [30]]);
+  });
+
+  it('should leave clicks on a checkbox and its label text to the checkbox', () => {
+    const onChange = jest.fn();
+    const label = (
+      <label>
+        <input type="checkbox" tabIndex={-1} />
+        <strong>Details</strong>
+      </label>
+    );
+    const { getByRole, getByText, queryByRole } = render(
+      <Slider marks={{ 30: label }} onChange={onChange} />,
+    );
+    const checkbox = getByRole('checkbox', { name: 'Details' });
+
+    expect(queryByRole('button')).toBeNull();
+    fireEvent.click(getByText('Details'));
+    expect(checkbox).toBeChecked();
+    fireEvent.click(checkbox);
+    expect(checkbox).not.toBeChecked();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('should follow a label switching between text and a button in its own state', async () => {
+    let showButton;
+    function Label() {
+      const [interactive, setInteractive] = React.useState(false);
+      showButton = () => setInteractive(true);
+      return interactive ? (
+        <button type="button" onClick={() => setInteractive(false)}>
+          Details
+        </button>
+      ) : (
+        'Middle'
+      );
+    }
+
+    const onChange = jest.fn();
+    const { getByRole } = render(<Slider marks={{ 30: <Label /> }} onChange={onChange} />);
+    const mark = getByRole('button', { name: 'Middle' });
+    expect(mark).toHaveAttribute('tabindex', '0');
+
+    await act(async () => showButton());
+    expect(mark).not.toHaveAttribute('role');
+    expect(mark).not.toHaveAttribute('tabindex');
+    expect(fireEvent.keyDown(mark, { key: 'Enter' })).toBe(true);
+    const button = getByRole('button', { name: 'Details' });
+    button.focus();
+    expect(button).toHaveFocus();
+    await act(async () => {
+      fireEvent.click(button);
+    });
+    expect(onChange).not.toHaveBeenCalled();
+
+    expect(mark).toHaveAttribute('role', 'button');
+    expect(mark).toHaveAttribute('tabindex', '0');
+    mark.focus();
+    expect(fireEvent.keyDown(mark, { key: ' ' })).toBe(false);
+    expect(mark).toHaveFocus();
+    expect(onChange).toHaveBeenCalledWith(30);
   });
 
   it('should support semantic classNames and styles for marks and mark', () => {

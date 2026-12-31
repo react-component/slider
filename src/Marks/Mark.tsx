@@ -5,7 +5,7 @@ import SliderContext from '../context';
 import { getDirectionStyle } from '../util';
 
 const controlSelector =
-  'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable]:not([contenteditable="false"]), [role="button"], [role="link"]';
+  'a[href], button, input, select, textarea, summary, label[for], [tabindex]:not([tabindex^="-"]), [contenteditable]:not([contenteditable="false"]), [role="button"], [role="link"]';
 
 export interface MarkProps {
   prefixCls: string;
@@ -37,7 +37,29 @@ const Mark: React.FC<MarkProps> = (props) => {
   const [hasControl, setHasControl] = React.useState(false);
   useLayoutEffect(() => {
     const mark = markRef.current;
-    setHasControl(!!mark?.firstElementChild && !!mark.querySelector(controlSelector));
+    if (!mark || !children || typeof children !== 'object') {
+      setHasControl(false);
+      return;
+    }
+
+    const update = () => setHasControl(!!mark.querySelector(controlSelector));
+    update();
+
+    // A child component can replace its own text with a control without re-rendering Mark.
+    if (typeof MutationObserver !== 'undefined') {
+      const observer = new MutationObserver((records) => {
+        // Ignore our own role and tabIndex changes.
+        if (records.some(({ type, target }) => type === 'childList' || target !== mark)) {
+          update();
+        }
+      });
+      observer.observe(mark, {
+        subtree: true,
+        childList: true,
+        attributeFilter: ['href', 'for', 'tabindex', 'contenteditable', 'role'],
+      });
+      return () => observer.disconnect();
+    }
   }, [children]);
 
   const keyboardEnabled = !disabled && keyboard && !hasControl;
@@ -59,12 +81,8 @@ const Mark: React.FC<MarkProps> = (props) => {
       onMouseDown={(e) => {
         e.stopPropagation();
       }}
-      onClick={(event) => {
-        if (disabled) {
-          return;
-        }
-        const control = (event.target as Element).closest(controlSelector);
-        if (control === event.currentTarget || !event.currentTarget.contains(control)) {
+      onClick={() => {
+        if (!disabled && !hasControl) {
           onClick(value);
         }
       }}
