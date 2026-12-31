@@ -1,9 +1,9 @@
 /* eslint-disable max-len, no-undef, react/no-string-refs, no-param-reassign, max-classes-per-file */
 import '@testing-library/jest-dom';
-import { createEvent, fireEvent, render } from '@testing-library/react';
+import { act, createEvent, fireEvent, render } from '@testing-library/react';
 import { KeyCode as keyCode, resetWarned, spyElementPrototypes } from '@rc-component/util';
 import React from 'react';
-import Slider from '../src';
+import Slider, { type SliderProps, type SliderRef } from '../src';
 
 describe('Range', () => {
   beforeAll(() => {
@@ -47,6 +47,80 @@ describe('Range', () => {
     expect(onBeforeChange).not.toHaveBeenCalled();
     expect(onChange).not.toHaveBeenCalled();
     expect(onChangeComplete).not.toHaveBeenCalled();
+  });
+
+  it('accepts a value type for single and range sliders', () => {
+    const onSingleChange = jest.fn((value: number) => value.toFixed(1));
+    const onRangeChange = jest.fn((value: number[]) => value.join('-'));
+    const { container } = render(
+      <>
+        <Slider<number> defaultValue={20} onChange={onSingleChange} />
+        <Slider<number[]> range defaultValue={[40, 60]} onChange={onRangeChange} />
+      </>,
+    );
+    const [single, rangeStart] = Array.from(container.querySelectorAll('.rc-slider-handle'));
+
+    fireEvent.keyDown(single, { keyCode: keyCode.RIGHT });
+    expect(onSingleChange).toHaveReturnedWith('21.0');
+
+    fireEvent.keyDown(rangeStart, { keyCode: keyCode.RIGHT });
+    expect(onRangeChange).toHaveReturnedWith('41-60');
+
+    // Checked by `tsc`: the value has to match the value type
+    // @ts-expect-error
+    <Slider<number> value={[20, 40]} />;
+    // @ts-expect-error
+    <Slider<number[]> range value={20} />;
+  });
+
+  it('ties the value type to range', () => {
+    const { container } = render(
+      <>
+        <Slider<number> range={false} defaultValue={20} />
+        <Slider<number[]> range={{ draggableTrack: true }} defaultValue={[40, 60]} />
+      </>,
+    );
+    expect(container.querySelectorAll('.rc-slider-handle')).toHaveLength(3);
+
+    // Checked by `tsc`: `number` excludes range mode and `number[]` needs it
+    // @ts-expect-error
+    <Slider<number> range onChange={(v) => v.toFixed(2)} />;
+    // @ts-expect-error
+    <Slider<number> range={{ editable: true }} />;
+    // @ts-expect-error
+    <Slider<number[]> />;
+    // @ts-expect-error
+    <Slider<number[]> range={false} />;
+  });
+
+  it('stays assignable to the ForwardRefExoticComponent type', () => {
+    // Checked by `tsc`: a wrapper typed with the previous component type still accepts Slider
+    const Wrapped: React.ForwardRefExoticComponent<SliderProps & React.RefAttributes<SliderRef>> =
+      Slider;
+    const ref = React.createRef<SliderRef>();
+    const { container } = render(<Wrapped ref={ref} range defaultValue={[40, 60]} />);
+
+    act(() => {
+      ref.current.focus();
+    });
+    expect(container.querySelector('.rc-slider-handle')).toHaveFocus();
+  });
+
+  it('accepts a forwardRef wrapper typed as Slider', () => {
+    // Checked by `tsc`: a downstream `forwardRef` wrapper can be typed as `typeof Slider`
+    const Wrapper: typeof Slider = React.forwardRef<SliderRef, SliderProps>((props, ref) => (
+      <Slider {...props} ref={ref} />
+    ));
+    const onChange = jest.fn((value: number[]) => value.join('-'));
+    const { container } = render(
+      <Wrapper<number[]> range defaultValue={[40, 60]} onChange={onChange} />,
+    );
+
+    fireEvent.keyDown(container.querySelector('.rc-slider-handle'), { keyCode: keyCode.RIGHT });
+    expect(onChange).toHaveReturnedWith('41-60');
+
+    // @ts-expect-error
+    <Wrapper<number> range />;
   });
 
   function doMouseDown(

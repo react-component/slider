@@ -718,4 +718,27 @@ if (process.env.NODE_ENV !== 'production') {
   Slider.displayName = 'Slider';
 }
 
-export default Slider;
+/**
+ * Keeps TypeScript from inferring `ValueType` from the props, so that the callbacks receive
+ * `number | number[]` unless a value type is passed, as in `<Slider<number> />`.
+ */
+type NoInferType<T> = [T][T extends any ? 0 : never];
+
+/** Ties `range` to the value type: `number[]` needs range mode, `number` excludes it. */
+type RangeProps<ValueType> = [ValueType] extends [number]
+  ? { range?: false }
+  : [ValueType] extends [number[]]
+    ? { range: true | RangeConfig }
+    : { range?: boolean | RangeConfig };
+
+interface SliderComponent extends React.ForwardRefExoticComponent<
+  SliderProps & React.RefAttributes<SliderRef>
+> {
+  <ValueType extends number | number[] = number | number[]>(
+    props: Omit<SliderProps<NoInferType<ValueType>>, 'range'> &
+      RangeProps<NoInferType<ValueType>> &
+      React.RefAttributes<SliderRef>,
+  ): ReturnType<typeof Slider>;
+}
+
+export default Slider as SliderComponent;

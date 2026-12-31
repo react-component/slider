@@ -52,6 +52,16 @@ export default () => (
 
 Online preview: https://slider.react-component.vercel.app/
 
+### Set the value type in TypeScript
+
+`value` and the change callbacks use `number | number[]` by default. Pass `number` for a single slider, or `number[]` together with `range` for a range slider:
+
+```tsx pure
+const [value, setValue] = React.useState(30);
+
+<Slider<number> value={value} onChange={setValue} />;
+```
+
 ### Show a tooltip while dragging a handle
 
 Copy the [TooltipSlider example](./docs/examples/components/TooltipSlider.tsx) into your project and install `@rc-component/tooltip` and `@rc-component/util` alongside the slider. The example wraps each original handle with `handleRender` and realigns the tooltip when its value changes.
