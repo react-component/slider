@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useEvent, useLayoutEffect } from '@rc-component/util';
+import { isEqual, useEvent, useLayoutEffect } from '@rc-component/util';
 import { UnstableContext } from '../context';
 import type { Direction, OnStartMove } from '../interface';
 import { getDecimal, type OffsetValues } from './useOffset';
@@ -7,10 +7,15 @@ import { getDecimal, type OffsetValues } from './useOffset';
 /** Drag to delete offset. It's a user experience number for dragging out */
 const REMOVE_DIST = 130;
 
-function getPosition(e: React.MouseEvent | React.TouchEvent | MouseEvent | TouchEvent) {
-  const obj = 'targetTouches' in e ? e.targetTouches[0] : e;
+type StartDrag = (...args: Parameters<OnStartMove>) => boolean;
 
-  return { pageX: obj.pageX, pageY: obj.pageY };
+function findTouch(touches: TouchList, id: number) {
+  for (let i = 0; i < touches.length; i += 1) {
+    if (touches[i].identifier === id) {
+      return touches[i];
+    }
+  }
+  return undefined;
 }
 
 function useDrag(
@@ -31,7 +36,8 @@ function useDrag(
   draggingValue: number,
   draggingDelete: boolean,
   returnValues: number[],
-  onStartMove: OnStartMove,
+  onStartMove: StartDrag,
+  isTouchDragging: () => boolean,
 ] {
   const [draggingValue, setDraggingValue] = React.useState<number>(null!);
   const [draggingIndex, setDraggingIndex] = React.useState(-1);
@@ -39,9 +45,8 @@ function useDrag(
   const [cacheValues, setCacheValues] = React.useState(rawValues);
   const [originValues, setOriginValues] = React.useState(rawValues);
 
-  const mouseMoveEventRef = React.useRef<EventListener | null>(null);
-  const mouseUpEventRef = React.useRef<EventListener | null>(null);
-  const touchEventTargetRef = React.useRef<Element | null>(null);
+  const activeDrag = React.useRef<{ touch: boolean; clear: () => void } | null>(null);
+  const isTouchDragging = () => activeDrag.current?.touch === true;
 
   const { onDragStart, onDragChange } = React.useContext(UnstableContext);
 
@@ -51,29 +56,17 @@ function useDrag(
     }
   }, [rawValues, draggingIndex]);
 
-  // Clean up event
-  React.useEffect(
-    () => () => {
-      const doc = touchEventTargetRef.current?.ownerDocument;
-      if (mouseMoveEventRef.current) {
-        doc?.removeEventListener('mousemove', mouseMoveEventRef.current);
-      }
-      if (mouseUpEventRef.current) {
-        doc?.removeEventListener('mouseup', mouseUpEventRef.current, true);
-        doc?.removeEventListener('dragend', mouseUpEventRef.current, true);
-      }
-      if (touchEventTargetRef.current) {
-        if (mouseMoveEventRef.current) {
-          touchEventTargetRef.current.removeEventListener('touchmove', mouseMoveEventRef.current);
-        }
-        if (mouseUpEventRef.current) {
-          touchEventTargetRef.current.removeEventListener('touchend', mouseUpEventRef.current);
-          touchEventTargetRef.current.removeEventListener('touchcancel', mouseUpEventRef.current);
-        }
-      }
-    },
-    [],
-  );
+  const cancelDrag = React.useCallback(() => {
+    if (activeDrag.current) {
+      activeDrag.current.clear();
+      setDraggingIndex(-1);
+      setDraggingDelete(false);
+    }
+  }, []);
+
+  React.useEffect(() => cancelDrag, [cancelDrag]);
+
+  const hasChanged = useEvent((start: number[]) => !isEqual(start, rawValues, true));
 
   const flushValues = (nextValues: number[], nextValue?: number, deleteMark?: boolean) => {
     // Perf: Only update state when value changed
@@ -142,15 +135,23 @@ function useDrag(
     },
   );
 
-  const onStartMove: OnStartMove = (e, valueIndex, startValues?: number[]) => {
+  const onStartMove: StartDrag = (e, valueIndex, startValues?: number[]) => {
     e.stopPropagation();
+
+    // Neither a second finger nor mouse events should take over a touch drag.
+    const touch = 'targetTouches' in e;
+    if (isTouchDragging() || (touch && activeDrag.current)) {
+      return false;
+    }
 
     const initialValues = startValues || rawValues;
     // Defensive: should not happen as Handle.tsx blocks this when handle is disabled
     if (isHandleDisabled(valueIndex)) {
-      return;
+      return false;
     }
 
+    // A new mouse press can follow a lost mouseup.
+    activeDrag.current?.clear();
     const originValue = initialValues[valueIndex];
 
     setDraggingIndex(valueIndex);
@@ -159,7 +160,12 @@ function useDrag(
     setCacheValues(initialValues);
     setDraggingDelete(false);
 
-    const { pageX: startX, pageY: startY } = getPosition(e);
+    // An earlier, ignored finger may still be first in targetTouches.
+    const start = 'targetTouches' in e ? (e.changedTouches[0] ?? e.targetTouches[0]) : e;
+    const touchId = 'identifier' in start ? start.identifier : undefined;
+    const { pageX: startX, pageY: startY } = start;
+    // Touch events stay on the original node, even if handleRender removes it.
+    const target = touch ? e.target : e.currentTarget;
     const doc = e.currentTarget.ownerDocument;
 
     // We declare it here since closure can't get outer latest value
@@ -181,12 +187,17 @@ function useDrag(
         return;
       }
 
+      const move = event as MouseEvent | TouchEvent;
+      const point = 'targetTouches' in move ? findTouch(move.targetTouches, touchId) : move;
+      if (!point) {
+        return;
+      }
+
       // Touch events become non-cancelable once the browser has started scrolling
       if (event.cancelable) {
         event.preventDefault();
       }
-
-      const { pageX: moveX, pageY: moveY } = getPosition(event as MouseEvent | TouchEvent);
+      const { pageX: moveX, pageY: moveY } = point;
       const offsetX = moveX - startX;
       const offsetY = moveY - startY;
 
@@ -227,44 +238,57 @@ function useDrag(
 
     // End
     const onMouseUp: EventListener = (event) => {
+      // A touch ending on a handle child can bubble here with a different target.
+      const remaining = (event as TouchEvent).touches;
+      if (remaining && findTouch(remaining, touchId)) {
+        return;
+      }
+
       if (event.type === 'touchend' && event.cancelable) {
         event.preventDefault();
       }
 
-      doc.removeEventListener('mouseup', onMouseUp, true);
-      doc.removeEventListener('dragend', onMouseUp, true);
-      doc.removeEventListener('mousemove', onMouseMove);
-      if (touchEventTargetRef.current) {
-        if (mouseMoveEventRef.current) {
-          touchEventTargetRef.current.removeEventListener('touchmove', mouseMoveEventRef.current);
-        }
-        if (mouseUpEventRef.current) {
-          touchEventTargetRef.current.removeEventListener('touchend', mouseUpEventRef.current);
-          touchEventTargetRef.current.removeEventListener('touchcancel', mouseUpEventRef.current);
-        }
-      }
-      mouseMoveEventRef.current = null;
-      mouseUpEventRef.current = null;
-      touchEventTargetRef.current = null;
-
+      activeDrag.current?.clear();
       finishChange(deleteMark, event.type === 'dragend');
 
       setDraggingIndex(-1);
       setDraggingDelete(false);
     };
 
-    doc.addEventListener('mouseup', onMouseUp, true);
-    // A native drag can take over the mouse gesture and suppress mouseup.
-    if (e.type === 'mousedown') {
+    const onWindowBlur = () => {
+      cancelDrag();
+      // Compare committed values: movement within a step can leave them unchanged.
+      if (hasChanged(rawValues)) {
+        finishChange(deleteMark, false);
+      }
+    };
+
+    if (touch) {
+      target.addEventListener('touchend', onMouseUp);
+      target.addEventListener('touchcancel', onMouseUp);
+      target.addEventListener('touchmove', onMouseMove);
+    } else {
+      // The release may happen in another window.
+      doc.defaultView?.addEventListener('blur', onWindowBlur);
+      doc.addEventListener('mouseup', onMouseUp, true);
+      // A native drag can take over the mouse gesture and suppress mouseup.
       doc.addEventListener('dragend', onMouseUp, true);
+      doc.addEventListener('mousemove', onMouseMove);
     }
-    doc.addEventListener('mousemove', onMouseMove);
-    e.currentTarget.addEventListener('touchend', onMouseUp);
-    e.currentTarget.addEventListener('touchcancel', onMouseUp);
-    e.currentTarget.addEventListener('touchmove', onMouseMove);
-    mouseMoveEventRef.current = onMouseMove;
-    mouseUpEventRef.current = onMouseUp;
-    touchEventTargetRef.current = e.currentTarget;
+    activeDrag.current = {
+      touch,
+      clear() {
+        target.removeEventListener('touchmove', onMouseMove);
+        target.removeEventListener('touchend', onMouseUp);
+        target.removeEventListener('touchcancel', onMouseUp);
+        doc.defaultView?.removeEventListener('blur', onWindowBlur);
+        doc.removeEventListener('mouseup', onMouseUp, true);
+        doc.removeEventListener('dragend', onMouseUp, true);
+        doc.removeEventListener('mousemove', onMouseMove);
+        activeDrag.current = null;
+      },
+    };
+    return true;
   };
 
   // Compare frequencies so handle order does not affect the cache check.
@@ -286,7 +310,7 @@ function useDrag(
     return diffCount <= maxDiffCount ? cacheValues : rawValues;
   }, [rawValues, cacheValues, editable]);
 
-  return [draggingIndex, draggingValue, draggingDelete, returnValues, onStartMove];
+  return [draggingIndex, draggingValue, draggingDelete, returnValues, onStartMove, isTouchDragging];
 }
 
 export default useDrag;
