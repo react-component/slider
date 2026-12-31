@@ -160,6 +160,7 @@ function useDrag(
     setDraggingDelete(false);
 
     const { pageX: startX, pageY: startY } = getPosition(e);
+    const isMouseDrag = e.type === 'mousedown';
     const doc = e.currentTarget.ownerDocument;
 
     // We declare it here since closure can't get outer latest value
@@ -227,6 +228,13 @@ function useDrag(
 
     // End
     const onMouseUp: EventListener = (event) => {
+      if (isMouseDrag && event.type === 'mouseup') {
+        const { button, buttons } = event as MouseEvent;
+        if (button !== 0 && (buttons & 1) !== 0) {
+          return;
+        }
+      }
+
       if (event.type === 'touchend' && event.cancelable) {
         event.preventDefault();
       }
@@ -255,7 +263,7 @@ function useDrag(
 
     doc.addEventListener('mouseup', onMouseUp, true);
     // A native drag can take over the mouse gesture and suppress mouseup.
-    if (e.type === 'mousedown') {
+    if (isMouseDrag) {
       doc.addEventListener('dragend', onMouseUp, true);
     }
     doc.addEventListener('mousemove', onMouseMove);

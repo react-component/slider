@@ -114,6 +114,50 @@ describe('Range', () => {
     fireEvent(container.getElementsByClassName(element)[0], touchMove);
   }
 
+  it.each([1, 2])('keeps dragging when button %i is released first', (button) => {
+    const onChange = jest.fn();
+    const onChangeComplete = jest.fn();
+    const { container } = render(
+      <Slider
+        range
+        defaultValue={[20, 60]}
+        onChange={onChange}
+        onChangeComplete={onChangeComplete}
+      />,
+    );
+    const handle = container.querySelector('.rc-slider-handle');
+
+    fireEvent.mouseDown(handle, { button: 0, buttons: 1, clientX: 20 });
+    fireEvent.mouseMove(document, { buttons: 1, clientX: 29 });
+    fireEvent.mouseDown(handle, { button, buttons: button === 1 ? 5 : 3, clientX: 29 });
+    fireEvent.mouseUp(document, { button, buttons: 1 });
+    expect(onChangeComplete).not.toHaveBeenCalled();
+
+    fireEvent.mouseMove(document, { buttons: 1, clientX: 46 });
+    expect(onChange).toHaveBeenLastCalledWith([46, 60]);
+    fireEvent.mouseUp(document, { button: 0, buttons: 0 });
+    expect(onChangeComplete).toHaveBeenCalledTimes(1);
+    expect(onChangeComplete).toHaveBeenCalledWith([46, 60]);
+
+    doMouseDrag(50);
+    expect(onChange).toHaveBeenCalledTimes(2);
+  });
+
+  it('ends the drag when the primary button is released before the right button', () => {
+    const onChangeComplete = jest.fn();
+    const { container } = render(
+      <Slider range defaultValue={[20, 60]} onChangeComplete={onChangeComplete} />,
+    );
+
+    doMouseMove(container, 20, 29);
+    fireEvent.mouseDown(document, { button: 2, buttons: 3 });
+    fireEvent.mouseUp(document, { button: 0, buttons: 2 });
+    expect(onChangeComplete).toHaveBeenCalledWith([29, 60]);
+
+    fireEvent.mouseUp(document, { button: 2, buttons: 0 });
+    expect(onChangeComplete).toHaveBeenCalledTimes(1);
+  });
+
   it('prevents the native default action when a touch drag ends', () => {
     const onChangeComplete = jest.fn();
     const { container } = render(
