@@ -2,6 +2,7 @@ import * as React from 'react';
 import type { InternalMarkObj } from '../Marks';
 import SliderContext from '../context';
 import Dot from './Dot';
+import { getStepDecimal } from '../util';
 
 export interface StepsProps {
   prefixCls: string;
@@ -25,10 +26,44 @@ const Steps: React.FC<StepsProps> = (props) => {
 
     // Fill dots
     if (dots && step !== null) {
-      let current = min;
-      while (current <= max) {
-        dotSet.add(current);
-        current += step;
+      // Compute each dot from `min` and cut it to the decimals of `step` and `min`,
+      // so that float error (0.1 + 0.2) neither drops the dot at `max` nor duplicates a mark
+      // toFixed(digits) throws RangeError for digits > 100.  When the step
+      // needs more than 100 decimal places (e.g. step=1e-101) the values are
+      // already distinct in float64, so we skip toFixed entirely and use the
+      // raw computed value.
+      const rawDecimal = getStepDecimal(step, min);
+      const useRaw = rawDecimal > 100;
+      const maxDecimal = useRaw ? 0 : rawDecimal;
+      // One more than the whole steps that fit, in case float error makes the count one short.
+      // (max - min) can overflow to Infinity for extreme values; skip the loop in that case.
+      const count = Math.floor((max - min) / step) + 1;
+      if (!isFinite(count)) {
+        return Array.from(dotSet);
+      }
+      // For the useRaw path, float multiplication (e.g. 9 * 1e-101) introduces
+      // a small error that can push computed values just above max or away from
+      // an exact mark.  Snap to max, min, or any mark within that rounding error
+      // (a few ulps of the value, never more than half a step), so a mark that
+      // is really off the step grid does not replace the dot next to it.
+      const snapRaw = (val: number): number => {
+        const tol = Math.min(
+          step * 0.5,
+          4 * Number.EPSILON * Math.max(Math.abs(val), Math.abs(min)),
+        );
+        if (Math.abs(val - max) <= tol) return max;
+        if (Math.abs(val - min) <= tol) return min;
+        for (const mark of marks) {
+          if (Math.abs(val - mark.value) <= tol) return mark.value;
+        }
+        return val;
+      };
+      for (let index = 0; index <= count; index += 1) {
+        const raw = min + index * step;
+        const current = useRaw ? snapRaw(raw) : Number(raw.toFixed(maxDecimal));
+        if (current <= max) {
+          dotSet.add(current);
+        }
       }
     }
 

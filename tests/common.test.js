@@ -50,6 +50,73 @@ describe('Common', () => {
     expect(container2.getElementsByClassName('rc-slider-dot-active')).toHaveLength(4);
   });
 
+  it('should render a dot at max when the step has decimals', () => {
+    const { container } = render(<Slider min={0} max={0.3} step={0.1} value={0.3} dots />);
+    const dots = container.getElementsByClassName('rc-slider-dot');
+    expect(dots).toHaveLength(4);
+    expect(dots[3]).toHaveStyle('left: 100%');
+    expect(container.getElementsByClassName('rc-slider-dot-active')).toHaveLength(4);
+  });
+
+  it('should not render a dot twice when it falls on a mark', () => {
+    const { container } = render(
+      <Slider min={0} max={1.7} step={0.1} marks={{ 0.3: '0.3', 1.7: '1.7' }} dots />,
+    );
+    expect(container.getElementsByClassName('rc-slider-dot')).toHaveLength(18);
+  });
+
+  it('should render dots for a step written in exponent notation', () => {
+    const { container } = render(<Slider min={0} max={5e-8} step={1e-8} dots />);
+    expect(container.getElementsByClassName('rc-slider-dot')).toHaveLength(6);
+  });
+
+  it('should not split a mark from its dot when max has more decimals than step', () => {
+    const { container } = render(
+      <Slider min={0} max={1.0000000000000002} step={0.1} marks={{ 0.6: '0.6' }} dots />,
+    );
+    expect(container.getElementsByClassName('rc-slider-dot')).toHaveLength(11);
+  });
+
+  it('should render 6 dots when step has more than 100 decimal places', () => {
+    // 1e-101 gives rawDecimal=101 which exceeds the toFixed limit; the fix uses
+    // raw float values so the 6 distinct dots (0..5e-101) are preserved.
+    const { container } = render(<Slider min={0} max={5e-101} step={1e-101} dots />);
+    expect(container.getElementsByClassName('rc-slider-dot')).toHaveLength(6);
+  });
+
+  it('should include the endpoint dot when float multiplication error pushes raw above max', () => {
+    // 9 * 1e-101 = 9.000000000000001e-101 in float64, which is > max=9e-101.
+    // Without snapping, the last dot is dropped, leaving 9 instead of 10.
+    const { container } = render(<Slider min={0} max={9e-101} step={1e-101} dots />);
+    expect(container.getElementsByClassName('rc-slider-dot')).toHaveLength(10);
+  });
+
+  it('should not duplicate a mark when the computed dot is off by float error', () => {
+    // With max=1e-100 and a mark at 9e-101, index=9 computes 9.000000000000001e-101.
+    // Without snapping that equals neither 9e-101 nor any toFixed value, so the Set
+    // holds both, giving 12 dots instead of 11.
+    const { container } = render(
+      <Slider min={0} max={1e-100} step={1e-101} dots marks={{ '9e-101': 'end' }} />,
+    );
+    expect(container.getElementsByClassName('rc-slider-dot')).toHaveLength(11);
+  });
+
+  it('should keep the step dot next to an off-step mark when step has more than 100 decimal places', () => {
+    // 4.2e-101 is within half a step of the dot at 4e-101 but not on the step grid,
+    // so both must render: 11 step dots plus the mark.
+    const { container } = render(
+      <Slider min={0} max={1e-100} step={1e-101} dots marks={{ '4.2e-101': 'mark' }} />,
+    );
+    expect(container.getElementsByClassName('rc-slider-dot')).toHaveLength(12);
+  });
+
+  it('should not hang when max-min overflows to Infinity', () => {
+    // 1e308 - (-1e308) = Infinity in floating-point, causing an infinite loop without the guard
+    expect(() => {
+      render(<Slider min={-1e308} max={1e308} step={1e308} dots />);
+    }).not.toThrow();
+  });
+
   it('should render normally when `dots=true` and `step=null`', () => {
     const { container } = render(<Slider step={null} dots />);
     expect(() => container).not.toThrow();
