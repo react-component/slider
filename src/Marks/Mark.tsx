@@ -81,10 +81,28 @@ const Mark: React.FC<MarkProps> = (props) => {
       onMouseDown={(e) => {
         e.stopPropagation();
       }}
-      onClick={() => {
-        if (!disabled && !hasControl) {
-          onClick(value);
+      onClick={(event) => {
+        // Portal clicks bubble through React even when their target is outside the mark.
+        let node = event.target as Element | null;
+        if (
+          disabled ||
+          node?.nodeType !== Node.ELEMENT_NODE ||
+          !event.currentTarget.contains(node)
+        ) {
+          return;
         }
+
+        // Stop before the mark's own button role. A wrapping label forwards clicks to its control.
+        while (node && node !== event.currentTarget) {
+          if (
+            node.matches(controlSelector) ||
+            (node.tagName === 'LABEL' && (node as HTMLLabelElement).control)
+          ) {
+            return;
+          }
+          node = node.parentElement;
+        }
+        onClick(value);
       }}
       onKeyDown={(event) => {
         if (!keyboardEnabled || event.target !== event.currentTarget) {

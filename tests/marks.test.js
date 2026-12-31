@@ -3,6 +3,7 @@ import '@testing-library/jest-dom';
 import { act, fireEvent, render } from '@testing-library/react';
 import { spyElementPrototypes } from '@rc-component/util';
 import React from 'react';
+import { createPortal } from 'react-dom';
 import Slider from '../src';
 
 describe('marks', () => {
@@ -141,6 +142,75 @@ describe('marks', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('should select mixed mark text but leave clicks on the help icon to its button', () => {
+    const onChange = jest.fn();
+    const onChangeComplete = jest.fn();
+    const onHelp = jest.fn();
+    const label = (
+      <>
+        <strong>Middle</strong>
+        <button type="button" onClick={onHelp}>
+          <svg aria-hidden="true" data-testid="help-icon" />
+          Help
+        </button>
+      </>
+    );
+    const { getByRole, getByText, getByTestId } = render(
+      <div tabIndex={0}>
+        <Slider marks={{ 30: label }} onChange={onChange} onChangeComplete={onChangeComplete} />
+      </div>,
+    );
+    const button = getByRole('button', { name: 'Help' });
+    const icon = getByTestId('help-icon');
+    const handle = getByRole('slider');
+    expect(button.parentElement).not.toHaveAttribute('role');
+    expect(button.parentElement).not.toHaveAttribute('tabindex');
+
+    button.focus();
+    fireEvent.mouseDown(icon, { clientX: 70 });
+    fireEvent.mouseUp(icon);
+    fireEvent.click(icon);
+    expect(button).toHaveFocus();
+    expect(onHelp).toHaveBeenCalledTimes(1);
+    expect(handle).toHaveAttribute('aria-valuenow', '0');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onChangeComplete).not.toHaveBeenCalled();
+
+    fireEvent.click(getByText('Middle'));
+    expect(handle).toHaveAttribute('aria-valuenow', '30');
+    expect(onChange.mock.calls).toEqual([[30]]);
+    expect(onChangeComplete.mock.calls).toEqual([[30]]);
+    expect(onHelp).toHaveBeenCalledTimes(1);
+  });
+
+  it('should ignore clicks in a portal outside the mark but still select its text', () => {
+    const onChange = jest.fn();
+    const onChangeComplete = jest.fn();
+    const onPopup = jest.fn();
+    const label = (
+      <span>
+        <span>Middle</span>
+        <button type="button">Help</button>
+        {createPortal(<span onClick={onPopup}>More details</span>, document.body)}
+      </span>
+    );
+    const { getByRole, getByText } = render(
+      <Slider marks={{ 30: label }} onChange={onChange} onChangeComplete={onChangeComplete} />,
+    );
+    const handle = getByRole('slider');
+
+    fireEvent.click(getByText('More details'));
+    expect(onPopup).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onChangeComplete).not.toHaveBeenCalled();
+    expect(handle).toHaveAttribute('aria-valuenow', '0');
+
+    fireEvent.click(getByText('Middle'));
+    expect(onChange.mock.calls).toEqual([[30]]);
+    expect(onChangeComplete.mock.calls).toEqual([[30]]);
+    expect(handle).toHaveAttribute('aria-valuenow', '30');
+  });
+
   it('should keep a mark active when its text has a negative tab index', () => {
     const onChange = jest.fn();
     const { getByRole, getByText } = render(
@@ -176,6 +246,35 @@ describe('marks', () => {
     expect(checkbox).not.toBeChecked();
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  it.each(['htmlFor', 'wrapped'])(
+    'should toggle a checkbox once without selecting the mark via its %s label',
+    (association) => {
+      const onToggle = jest.fn();
+      const onChange = jest.fn();
+      const onChangeComplete = jest.fn();
+      const checkbox = <input id="details" type="checkbox" onChange={onToggle} />;
+      const label = (
+        <label htmlFor={association === 'htmlFor' ? 'details' : undefined}>
+          {association === 'wrapped' && checkbox}
+          <strong>Details</strong>
+        </label>
+      );
+      const { getByRole, getByText } = render(
+        <>
+          <Slider marks={{ 30: label }} onChange={onChange} onChangeComplete={onChangeComplete} />
+          {association === 'htmlFor' && checkbox}
+        </>,
+      );
+
+      fireEvent.click(getByText('Details'));
+      expect(getByRole('checkbox', { name: 'Details' })).toBeChecked();
+      expect(onToggle).toHaveBeenCalledTimes(1);
+      expect(getByRole('slider')).toHaveAttribute('aria-valuenow', '0');
+      expect(onChange).not.toHaveBeenCalled();
+      expect(onChangeComplete).not.toHaveBeenCalled();
+    },
+  );
 
   it('should follow a label switching between text and a button in its own state', async () => {
     let showButton;
