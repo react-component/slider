@@ -15,13 +15,12 @@
 
 <p align="center">English | <a href="./README.zh-CN.md">简体中文</a></p>
 
-
 ## Highlights
 
 - Supports single-value and range sliders with one shared component.
 - Provides marks, dots, keyboard interaction, reverse and vertical layouts.
 - Supports editable range handles and draggable tracks through `range` config.
-- Exposes semantic `classNames` and `styles` slots for tracks, rail, and handles.
+- Exposes semantic `classNames` and `styles` slots for tracks, rail, handles, and marks.
 
 ## Install
 
@@ -53,6 +52,19 @@ export default () => (
 
 Online preview: https://slider.react-component.vercel.app/
 
+### Show a tooltip while dragging a handle
+
+Copy the [TooltipSlider example](./docs/examples/components/TooltipSlider.tsx) into your project and install `@rc-component/tooltip` and `@rc-component/util` alongside the slider. The example wraps each original handle with `handleRender` and realigns the tooltip when its value changes.
+
+```tsx title="TooltipSlider" pure
+import TooltipSlider from './TooltipSlider';
+import '@rc-component/slider/assets/index.css';
+
+<TooltipSlider range defaultValue={[30, 70]} tipFormatter={(value) => String(value)} />;
+```
+
+This shows a tooltip while an individual handle is dragged, not while dragging the whole track with `range={{ draggableTrack: true }}`.
+
 ## Examples
 
 Run the local dumi site:
@@ -80,9 +92,9 @@ Then open `http://localhost:8000`.
 | `ariaValueTextFormatterForHandle` | `((value: number) => string) \| ((value: number) => string)[]` | - | Formatter for `aria-valuetext`. |
 | `autoFocus` | boolean | - | Focus the slider on mount. |
 | `className` | string | - | Additional class name. |
-| `classNames` | `Partial<Record<'tracks' \| 'track' \| 'rail' \| 'handle', string>>` | - | Semantic class names for internal slots. |
+| `classNames` | `Partial<Record<'tracks' \| 'track' \| 'rail' \| 'handle' \| 'marks' \| 'mark', string>>` | - | Semantic class names for internal slots. `marks` is the marks container and `mark` is applied to every mark label. |
 | `count` | number | - | Deprecated. Use `range.minCount` or `range.maxCount`. |
-| `defaultValue` | number \| number[] | - | Initial value. |
+| `defaultValue` | number \| number[] \| null | - | Initial value. Use `null` to start with no selection. With a positive `count`, a range is still filled with handles. |
 | `disabled` | boolean \| boolean[] | false | Disable all handles or specific handles. |
 | `dots` | boolean | false | Show dots at each valid step position. |
 | `dotStyle` | React.CSSProperties \| `(dotValue: number) => React.CSSProperties` | - | Style for dots. |
@@ -98,7 +110,7 @@ Then open `http://localhost:8000`.
 | `onBeforeChange` | `(value) => void` | - | Deprecated. Use `onChange`. |
 | `onBlur` | `(event) => void` | - | Blur handler. |
 | `onChange` | `(value) => void` | - | Triggered while value changes. |
-| `onChangeComplete` | `(value) => void` | - | Triggered when interaction completes. |
+| `onChangeComplete` | `(value) => void` | - | Triggered when the interaction ends. For a controlled single slider, a rail click or drag skips this callback if `value` is still `null` on release. Clicking a mark still triggers the callback with the mark’s value. |
 | `onFocus` | `(event) => void` | - | Focus handler. |
 | `prefixCls` | string | `'rc-slider'` | Prefix class name. |
 | `pushable` | boolean \| number | false | Push adjacent handles in range mode. |
@@ -108,11 +120,11 @@ Then open `http://localhost:8000`.
 | `startPoint` | number | `min` | Start point for a single-value track. |
 | `step` | number \| null | 1 | Step size. Use `null` to use marks as steps. |
 | `style` | React.CSSProperties | - | Root style. |
-| `styles` | `Partial<Record<'tracks' \| 'track' \| 'rail' \| 'handle', React.CSSProperties>>` | - | Semantic styles for internal slots. |
+| `styles` | `Partial<Record<'tracks' \| 'track' \| 'rail' \| 'handle' \| 'marks' \| 'mark', React.CSSProperties>>` | - | Semantic styles for internal slots. For `mark`, the computed position (`left`/`right`/`top`/`bottom`/`transform`) is kept, and each mark's own `style` takes priority. |
 | `tabIndex` | number \| number[] | 0 | Handle tab index. |
 | `track` | boolean | - | Whether to render track elements. |
 | `trackStyle` | React.CSSProperties \| React.CSSProperties[] | - | Deprecated. Use `styles.track`. |
-| `value` | number \| number[] | - | Controlled value. |
+| `value` | number \| number[] \| null | - | Controlled value. Use `null` to clear the selection. With a positive `count`, a range is still filled with handles. |
 | `vertical` | boolean | false | Render vertically. |
 
 ### RangeConfig

@@ -1,8 +1,9 @@
 import '@testing-library/jest-dom';
-import { createEvent, fireEvent, render } from '@testing-library/react';
+import { act, createEvent, fireEvent, render } from '@testing-library/react';
 import { clsx } from 'clsx';
 import { KeyCode as keyCode, spyElementPrototypes } from '@rc-component/util';
 import React from 'react';
+import { flushSync } from 'react-dom';
 import Slider from '../src/Slider';
 
 describe('Slider', () => {
@@ -33,15 +34,20 @@ describe('Slider', () => {
     });
   });
 
-  it('does not scroll the page when focusing a handle from a track press', () => {
-    const { container } = render(<Slider defaultValue={25} />);
-    const slider = container.querySelector('.rc-slider');
+  it('resets the handle and track when min reaches max', () => {
+    const { container, rerender } = render(<Slider min={0} max={10} value={5} />);
     const handle = container.querySelector('.rc-slider-handle');
-    const focus = jest.spyOn(handle, 'focus');
+    const track = container.querySelector('.rc-slider-track');
+    expect(handle).toHaveStyle({ left: '50%' });
+    expect(track).toHaveStyle({ width: '50%' });
 
-    fireEvent.mouseDown(slider, { clientX: 50, clientY: 0 });
+    rerender(<Slider min={10} max={10} value={5} />);
+    expect(handle).toHaveStyle({ left: '0%' });
+    expect(track).toHaveStyle({ left: '0%', width: '0%' });
 
-    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    rerender(<Slider min={0} max={10} value={5} />);
+    expect(handle).toHaveStyle({ left: '50%' });
+    expect(track).toHaveStyle({ width: '50%' });
   });
 
   it('should render Slider correctly where value > startPoint', () => {
@@ -467,6 +473,21 @@ describe('Slider', () => {
     );
   });
 
+  it('sets aria-invalid on the handle', () => {
+    const { container } = render(<Slider ariaInvalid={true} />);
+    expect(container.getElementsByClassName('rc-slider-handle')[0]).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+  });
+
+  it('does not set aria-invalid by default', () => {
+    const { container } = render(<Slider />);
+    expect(container.getElementsByClassName('rc-slider-handle')[0]).not.toHaveAttribute(
+      'aria-invalid',
+    );
+  });
+
   it('sets aria-valuetext on the handle', () => {
     const { container } = render(
       <Slider
@@ -484,13 +505,44 @@ describe('Slider', () => {
   });
 
   describe('focus & blur', () => {
+    it('does not scroll the page when focusing a handle from a track press', () => {
+      const { container } = render(<Slider defaultValue={25} />);
+      const slider = container.querySelector('.rc-slider');
+      const handle = container.querySelector('.rc-slider-handle');
+      const focus = jest.spyOn(handle, 'focus');
+
+      fireEvent.mouseDown(slider, { clientX: 50, clientY: 0 });
+
+      expect(focus).toHaveBeenCalledTimes(1);
+      expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+      expect(handle).toHaveFocus();
+
+      fireEvent.mouseUp(slider, { clientX: 50, clientY: 0 });
+
+      expect(focus).toHaveBeenCalledTimes(2);
+      expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+      expect(handle).toHaveFocus();
+    });
+
+    it('focuses the handle without options after a keyboard change', () => {
+      const { container } = render(<Slider defaultValue={25} />);
+      const handle = container.querySelector('.rc-slider-handle');
+      const focus = jest.spyOn(handle, 'focus');
+
+      fireEvent.keyDown(handle, { keyCode: keyCode.RIGHT });
+
+      expect(focus).toHaveBeenCalledTimes(1);
+      expect(focus).toHaveBeenCalledWith();
+      expect(handle).toHaveFocus();
+    });
+
     it('focus', () => {
       const handleFocus = jest.fn();
       const { container, unmount } = render(
         <Slider min={0} max={10} defaultValue={0} onFocus={handleFocus} />,
       );
       container.getElementsByClassName('rc-slider-handle')[0].focus();
-      expect(handleFocus).toBeCalled();
+      expect(handleFocus).toHaveBeenCalled();
 
       unmount();
     });
@@ -502,7 +554,7 @@ describe('Slider', () => {
       );
       container.getElementsByClassName('rc-slider-handle')[0].focus();
       container.getElementsByClassName('rc-slider-handle')[0].blur();
-      expect(handleBlur).toBeCalled();
+      expect(handleBlur).toHaveBeenCalled();
 
       unmount();
     });
@@ -511,13 +563,40 @@ describe('Slider', () => {
       const onFocus = jest.fn();
       const onBlur = jest.fn();
       const ref = React.createRef();
-      render(<Slider ref={ref} onFocus={onFocus} onBlur={onBlur} />);
+      const { container } = render(<Slider ref={ref} onFocus={onFocus} onBlur={onBlur} />);
+      const focus = jest.spyOn(container.querySelector('.rc-slider-handle'), 'focus');
 
-      ref.current.focus();
-      expect(onFocus).toBeCalled();
+      act(() => ref.current.focus());
+      expect(focus).toHaveBeenCalledTimes(1);
+      expect(focus).toHaveBeenCalledWith();
+      expect(onFocus).toHaveBeenCalled();
 
       ref.current.blur();
-      expect(onBlur).toBeCalled();
+      expect(onBlur).toHaveBeenCalled();
+    });
+
+    it('blurs only the slider handle in its own document', () => {
+      const frame = document.body.appendChild(document.createElement('iframe'));
+      const doc = frame.contentDocument;
+      const container = doc.body.appendChild(doc.createElement('div'));
+      const other = doc.body.appendChild(doc.createElement('button'));
+      const ref = React.createRef();
+      const { unmount } = render(<Slider ref={ref} />, { container });
+
+      try {
+        const handle = container.querySelector('.rc-slider-handle');
+        act(() => ref.current.focus());
+        expect(doc.activeElement).toBe(handle);
+        act(() => ref.current.blur());
+        expect(doc.activeElement).not.toBe(handle);
+
+        other.focus();
+        ref.current.blur();
+        expect(doc.activeElement).toBe(other);
+      } finally {
+        unmount();
+        frame.remove();
+      }
     });
   });
 
@@ -648,6 +727,20 @@ describe('Slider', () => {
     expect(container.querySelector('.rc-slider-handle').style.left).toBe('100%');
   });
 
+  it('ignores out-of-range steps when aligning with max', () => {
+    const { getByRole } = render(<Slider min={-10} max={1} step={6} value={0} />);
+    const handle = getByRole('slider');
+    expect(handle).toHaveAttribute('aria-valuenow', '1');
+    expect(handle).toHaveStyle({ left: '100%' });
+  });
+
+  it('ignores out-of-range steps when aligning with a zero mark', () => {
+    const { getByRole } = render(
+      <Slider min={-10} max={1} step={6} marks={{ 0: 'Neutral' }} value={0} />,
+    );
+    expect(getByRole('slider')).toHaveAttribute('aria-valuenow', '0');
+  });
+
   it('not show decimal', () => {
     const onChange = jest.fn();
     const { container } = render(
@@ -670,6 +763,206 @@ describe('Slider', () => {
     expect(onAfterChange).toHaveBeenCalledWith(20);
   });
 
+  it('completes with the last move when the mouse is released before render', () => {
+    const onChange = jest.fn();
+    const onChangeComplete = jest.fn();
+    const { getByRole } = render(
+      <Slider defaultValue={20} onChange={onChange} onChangeComplete={onChangeComplete} />,
+    );
+    const handle = getByRole('slider');
+    fireEvent.mouseDown(handle, { clientX: 20 });
+    fireEvent.mouseMove(document, { clientX: 40 });
+    act(() => {
+      fireEvent.mouseMove(document, { clientX: 60 });
+      fireEvent.mouseUp(document);
+    });
+
+    expect(onChange).toHaveBeenLastCalledWith(60);
+    expect(handle).toHaveAttribute('aria-valuenow', '60');
+    expect(onChangeComplete.mock.calls).toEqual([[60]]);
+  });
+
+  it('completes the first rail click before an initially empty slider renders its handle', () => {
+    const onChangeComplete = jest.fn();
+    const { container, getByRole } = render(
+      <Slider defaultValue={null} onChangeComplete={onChangeComplete} />,
+    );
+    act(() => {
+      fireEvent.mouseDown(container.querySelector('.rc-slider-rail'), { clientX: 60 });
+      fireEvent.mouseUp(document);
+    });
+
+    expect(getByRole('slider')).toHaveAttribute('aria-valuenow', '60');
+    expect(onChangeComplete.mock.calls).toEqual([[60]]);
+  });
+
+  it('keeps a fixed controlled value when a move and release are batched', () => {
+    const onChangeComplete = jest.fn();
+    const { getByRole } = render(<Slider value={20} onChangeComplete={onChangeComplete} />);
+    fireEvent.mouseDown(getByRole('slider'), { clientX: 20 });
+    act(() => {
+      fireEvent.mouseMove(document, { clientX: 60 });
+      fireEvent.mouseUp(document);
+    });
+
+    expect(onChangeComplete.mock.calls).toEqual([[20]]);
+  });
+
+  it('truncates an insertion to the fixed handle count on immediate release', () => {
+    const onChangeComplete = jest.fn();
+    const { container } = render(
+      <Slider
+        range={{ editable: true }}
+        count={1}
+        defaultValue={[20, 60]}
+        onChangeComplete={onChangeComplete}
+      />,
+    );
+    act(() => {
+      fireEvent.mouseDown(container.querySelector('.rc-slider-rail'), { clientX: 80 });
+      fireEvent.mouseUp(document);
+    });
+
+    expect(onChangeComplete.mock.calls).toEqual([[[20, 60]]]);
+  });
+
+  it.each([
+    { action: 'takes', from: undefined, to: 17, expected: 17 },
+    { action: 'releases', from: 20, to: undefined, expected: 60 },
+  ])('reports $expected when a parent $action control mid-drag', ({ from, to, expected }) => {
+    const onChangeComplete = jest.fn();
+    function Parent() {
+      const [value, setValue] = React.useState(from);
+      return (
+        <Slider
+          defaultValue={from === undefined ? 20 : undefined}
+          value={value}
+          onChange={() => flushSync(() => setValue(to))}
+          onChangeComplete={onChangeComplete}
+        />
+      );
+    }
+    const { getByRole } = render(<Parent />);
+    const handle = getByRole('slider');
+    fireEvent.mouseDown(handle, { clientX: 20 });
+    act(() => {
+      fireEvent.mouseMove(document, { clientX: 60 });
+      fireEvent.mouseUp(document);
+    });
+
+    expect(handle).toHaveAttribute('aria-valuenow', String(expected));
+    expect(onChangeComplete.mock.calls).toEqual([[expected]]);
+  });
+
+  it('uses the displayed value when a parent releases control before mouseup', () => {
+    const done = jest.fn();
+    const { getByRole, rerender } = render(<Slider value={20} onChangeComplete={done} />);
+    fireEvent.mouseDown(getByRole('slider'), { clientX: 20 });
+    fireEvent.mouseMove(document, { clientX: 60 });
+    rerender(<Slider onChangeComplete={done} />);
+    const displayed = Number(getByRole('slider').getAttribute('aria-valuenow'));
+    fireEvent.mouseUp(document);
+
+    expect(done.mock.calls).toEqual([[displayed]]);
+  });
+
+  it('tracks mouse drags in the slider document and cleans up on unmount', () => {
+    const frame = document.body.appendChild(document.createElement('iframe'));
+    const doc = frame.contentDocument;
+    const container = doc.body.appendChild(doc.createElement('div'));
+    const onChange = jest.fn();
+    const onChangeComplete = jest.fn();
+    const { unmount } = render(
+      <Slider defaultValue={50} onChange={onChange} onChangeComplete={onChangeComplete} />,
+      { container },
+    );
+    const slider = container.querySelector('.rc-slider');
+    slider.getBoundingClientRect = () => ({ width: 100, height: 100 });
+    const handle = container.querySelector('.rc-slider-handle');
+
+    try {
+      fireEvent.mouseDown(handle, { clientX: 50 });
+      fireEvent.mouseMove(document.body, { clientX: 90 });
+      expect(onChange).not.toHaveBeenCalled();
+      fireEvent.mouseMove(doc.body, { clientX: 70 });
+      fireEvent.mouseUp(doc.body);
+      expect(onChange).toHaveBeenCalledWith(70);
+      expect(onChangeComplete).toHaveBeenCalledWith(70);
+
+      fireEvent.mouseDown(handle, { clientX: 70 });
+      unmount();
+      fireEvent.mouseUp(doc.body);
+      expect(onChangeComplete).toHaveBeenCalledTimes(1);
+    } finally {
+      unmount();
+      frame.remove();
+    }
+  });
+
+  it('should finish dragging when a parent stops mouseup propagation', () => {
+    const onChange = jest.fn();
+    const onChangeComplete = jest.fn();
+    const onParentMouseUp = jest.fn((event) => event.stopPropagation());
+    const { container, getByTestId } = render(
+      <div data-testid="parent" onMouseUp={onParentMouseUp}>
+        <Slider defaultValue={50} onChange={onChange} onChangeComplete={onChangeComplete} />
+      </div>,
+    );
+    const handle = container.querySelector('.rc-slider-handle');
+
+    fireEvent.mouseDown(handle, { clientX: 50 });
+    const firstMove = createEvent.mouseMove(document, { clientX: 60 });
+    fireEvent(document, firstMove);
+    expect(onChange).toHaveBeenCalled();
+    const lastDraggedValue = onChange.mock.calls[onChange.mock.calls.length - 1][0];
+
+    onChange.mockClear();
+    fireEvent.mouseUp(getByTestId('parent'));
+    expect(onParentMouseUp.mock.calls[0][0].defaultPrevented).toBe(false);
+    expect(onChangeComplete).toHaveBeenCalledWith(lastDraggedValue);
+
+    const moveAfterRelease = createEvent.mouseMove(document, { clientX: 70 });
+    fireEvent(document, moveAfterRelease);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('should finish dragging when a touch is cancelled', () => {
+    const onChange = jest.fn();
+    const onChangeComplete = jest.fn();
+    const { getByRole } = render(
+      <Slider defaultValue={50} onChange={onChange} onChangeComplete={onChangeComplete} />,
+    );
+    const handle = getByRole('slider');
+
+    fireEvent.touchStart(handle, { targetTouches: [{ pageX: 50, pageY: 0 }] });
+    fireEvent.touchMove(handle, { targetTouches: [{ pageX: 60, pageY: 0 }] });
+    expect(handle).toHaveClass('rc-slider-handle-dragging');
+    expect(onChange).toHaveBeenLastCalledWith(60);
+
+    fireEvent.touchCancel(handle);
+    expect(handle).not.toHaveClass('rc-slider-handle-dragging');
+    expect(onChangeComplete).toHaveBeenCalledWith(60);
+
+    onChange.mockClear();
+    fireEvent.touchMove(handle, { targetTouches: [{ pageX: 70, pageY: 0 }] });
+    fireEvent.touchEnd(handle);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onChangeComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it('should remove the touchcancel listener when unmounted during a drag', () => {
+    const onChangeComplete = jest.fn();
+    const { getByRole, unmount } = render(<Slider onChangeComplete={onChangeComplete} />);
+    const handle = getByRole('slider');
+
+    fireEvent.touchStart(handle, { targetTouches: [{ pageX: 0, pageY: 0 }] });
+    expect(handle).toHaveClass('rc-slider-handle-dragging');
+    unmount();
+
+    fireEvent.touchCancel(handle);
+    expect(onChangeComplete).not.toHaveBeenCalled();
+  });
+
   // https://github.com/react-component/slider/pull/948
   it('could drag handler after click tracker', () => {
     const onChange = jest.fn();
@@ -680,8 +973,7 @@ describe('Slider', () => {
     expect(onChange).toHaveBeenLastCalledWith(20);
 
     // Drag
-    const mouseMove = createEvent.mouseMove(document);
-    mouseMove.pageX = 100;
+    const mouseMove = createEvent.mouseMove(document, { clientX: 100 });
     fireEvent(document, mouseMove);
     expect(onChange).toHaveBeenLastCalledWith(100);
   });
@@ -689,6 +981,41 @@ describe('Slider', () => {
   it('should render Slider with included=false', () => {
     const { asFragment } = render(<Slider included={false} />);
     expect(asFragment().firstChild).toMatchSnapshot();
+  });
+
+  it('removes the active handle when a focused slider is cleared with null', () => {
+    const activeHandleRender = jest.fn((node) => node);
+    const { container, rerender } = render(
+      <Slider value={20} activeHandleRender={activeHandleRender} />,
+    );
+    fireEvent.focus(container.querySelector('.rc-slider-handle'));
+    expect(activeHandleRender).toHaveBeenCalled();
+
+    activeHandleRender.mockClear();
+    rerender(<Slider value={null} activeHandleRender={activeHandleRender} />);
+    expect(container.querySelector('.rc-slider-handle')).toBeFalsy();
+    expect(activeHandleRender).not.toHaveBeenCalled();
+  });
+
+  it('does not complete with undefined when the controlled value stays null', () => {
+    const onChange = jest.fn();
+    const onChangeComplete = jest.fn();
+    const onAfterChange = jest.fn();
+    const { container } = render(
+      <Slider
+        value={null}
+        onChange={onChange}
+        onChangeComplete={onChangeComplete}
+        onAfterChange={onAfterChange}
+      />,
+    );
+
+    const slider = container.querySelector('.rc-slider');
+    fireEvent.mouseDown(slider, { clientX: 20 });
+    fireEvent.mouseUp(slider);
+    expect(onChange).toHaveBeenCalledWith(20);
+    expect(onChangeComplete).not.toHaveBeenCalled();
+    expect(onAfterChange).not.toHaveBeenCalled();
   });
 
   it('tipFormatter should not crash with undefined value', () => {

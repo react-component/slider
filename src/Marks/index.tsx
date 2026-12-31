@@ -1,4 +1,6 @@
+import { clsx } from 'clsx';
 import * as React from 'react';
+import SliderContext from '../context';
 import Mark from './Mark';
 
 export interface MarkObj {
@@ -18,6 +20,7 @@ export interface MarksProps {
 
 const Marks: React.FC<MarksProps> = (props) => {
   const { prefixCls, marks = [], onClick } = props;
+  const { classNames, styles } = React.useContext(SliderContext);
 
   const markPrefixCls = `${prefixCls}-mark`;
 
@@ -27,7 +30,7 @@ const Marks: React.FC<MarksProps> = (props) => {
   }
 
   return (
-    <div className={markPrefixCls}>
+    <div className={clsx(markPrefixCls, classNames.marks)} style={styles.marks}>
       {marks.map<React.ReactNode>(({ value, style, label }) => (
         <Mark key={value} prefixCls={markPrefixCls} style={style} value={value} onClick={onClick}>
           {label}
