@@ -1369,6 +1369,58 @@ describe('Range', () => {
       expect(onChange).toHaveBeenCalledWith([20, 80, 80]);
     });
 
+    it.each([
+      { values: [0.1, 0.6], disabled: [true, false], gap: 0.2, target: 0.3, expected: [0.1, 0.3] },
+      {
+        values: [0, 0.3],
+        disabled: [false, true],
+        allowCross: false,
+        gap: 0.1,
+        target: 0.2,
+        expected: [0.2, 0.3],
+      },
+    ])(
+      'accepts a mark at the exact decimal boundary $target',
+      ({ values, disabled, allowCross, gap, target, expected }) => {
+        const onChange = jest.fn();
+        const { getByText } = render(
+          <Slider
+            range
+            max={1}
+            step={0.1}
+            defaultValue={values}
+            disabled={disabled}
+            allowCross={allowCross}
+            pushable={gap}
+            marks={{ [target]: 'Target' }}
+            onChange={onChange}
+          />,
+        );
+
+        fireEvent.click(getByText('Target'));
+        expect(onChange).toHaveBeenCalledWith(expected);
+      },
+    );
+
+    it('keeps tiny marks selectable beyond the precision of toFixed', () => {
+      const onChange = jest.fn();
+      const { getByText } = render(
+        <Slider
+          range
+          step={null}
+          defaultValue={[0, 1e-101]}
+          disabled={[false, true]}
+          allowCross={false}
+          pushable={1e-102}
+          marks={{ 0: 'Start', [5e-102]: 'Target', [1e-101]: 'End' }}
+          onChange={onChange}
+        />,
+      );
+
+      fireEvent.click(getByText('Target'));
+      expect(onChange).toHaveBeenCalledWith([5e-102, 1e-101]);
+    });
+
     it('respects pushable boundaries around disabled handles', () => {
       const onChange = jest.fn();
       const { container } = render(

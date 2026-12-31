@@ -30,10 +30,20 @@ export type OffsetValues = (
   values: number[];
 };
 
-export const getDecimal = (num: number) => {
+const decimalPlaces = (num: number) => {
   const [base, exponent = '0'] = String(num).split('e');
   const decimal = (base.split('.')[1] || '').length - Number(exponent);
-  return Math.min(Math.max(decimal, 0), 100);
+  return Math.max(decimal, 0);
+};
+
+export const getDecimal = (num: number) => Math.min(decimalPlaces(num), 100);
+
+// Keep an exact decimal boundary selectable even when the sum rounds past it.
+const addGap = (value: number, gap: number) => {
+  if (!gap) return value;
+  const precision = Math.max(decimalPlaces(value), decimalPlaces(gap));
+  if (precision > 100) return value + gap;
+  return Number((value + gap).toFixed(precision));
 };
 
 /**
@@ -55,14 +65,14 @@ export const getDisabledBoundaryValues = (
 
   for (let i = valueIndex - 1; i >= 0; i -= 1) {
     if (isHandleDisabled(i)) {
-      minBound = values[i] + pushGap;
+      minBound = addGap(values[i], pushGap);
       break;
     }
   }
 
   for (let i = valueIndex + 1; i < values.length; i += 1) {
     if (isHandleDisabled(i)) {
-      maxBound = values[i] - pushGap;
+      maxBound = addGap(values[i], -pushGap);
       break;
     }
   }
@@ -315,14 +325,14 @@ export default function useOffset(
       if (valueIndex > 0 && nextValues[valueIndex - 1] !== originValue) {
         nextValues[valueIndex] = Math.max(
           nextValues[valueIndex],
-          nextValues[valueIndex - 1] + pushNum,
+          addGap(nextValues[valueIndex - 1], pushNum),
         );
       }
 
       if (valueIndex < nextValues.length - 1 && nextValues[valueIndex + 1] !== originValue) {
         nextValues[valueIndex] = Math.min(
           nextValues[valueIndex],
-          nextValues[valueIndex + 1] - pushNum,
+          addGap(nextValues[valueIndex + 1], -pushNum),
         );
       }
     } else if (typeof pushable === 'number' || pushable === null) {
