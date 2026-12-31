@@ -723,7 +723,7 @@ interface SliderComponent extends React.ForwardRefExoticComponent<
     props: Omit<SliderProps<NoInferType<ValueType>>, 'range'> &
       RangeProps<NoInferType<ValueType>> &
       React.RefAttributes<SliderRef>,
-  ): React.ReactElement;
+  ): ReturnType<typeof Slider>;
 }
 
 export default Slider as SliderComponent;

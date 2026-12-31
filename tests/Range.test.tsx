@@ -106,6 +106,23 @@ describe('Range', () => {
     expect(container.querySelector('.rc-slider-handle')).toHaveFocus();
   });
 
+  it('accepts a forwardRef wrapper typed as Slider', () => {
+    // Checked by `tsc`: a downstream `forwardRef` wrapper can be typed as `typeof Slider`
+    const Wrapper: typeof Slider = React.forwardRef<SliderRef, SliderProps>((props, ref) => (
+      <Slider {...props} ref={ref} />
+    ));
+    const onChange = jest.fn((value: number[]) => value.join('-'));
+    const { container } = render(
+      <Wrapper<number[]> range defaultValue={[40, 60]} onChange={onChange} />,
+    );
+
+    fireEvent.keyDown(container.querySelector('.rc-slider-handle'), { keyCode: keyCode.RIGHT });
+    expect(onChange).toHaveReturnedWith('41-60');
+
+    // @ts-expect-error
+    <Wrapper<number> range />;
+  });
+
   function doMouseDown(
     container: HTMLElement,
     start: number,
