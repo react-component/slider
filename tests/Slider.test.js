@@ -505,6 +505,37 @@ describe('Slider', () => {
   });
 
   describe('focus & blur', () => {
+    it('does not scroll the page when focusing a handle from a track press', () => {
+      const { container } = render(<Slider defaultValue={25} />);
+      const slider = container.querySelector('.rc-slider');
+      const handle = container.querySelector('.rc-slider-handle');
+      const focus = jest.spyOn(handle, 'focus');
+
+      fireEvent.mouseDown(slider, { clientX: 50, clientY: 0 });
+
+      expect(focus).toHaveBeenCalledTimes(1);
+      expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+      expect(handle).toHaveFocus();
+
+      fireEvent.mouseUp(slider, { clientX: 50, clientY: 0 });
+
+      expect(focus).toHaveBeenCalledTimes(2);
+      expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+      expect(handle).toHaveFocus();
+    });
+
+    it('focuses the handle without options after a keyboard change', () => {
+      const { container } = render(<Slider defaultValue={25} />);
+      const handle = container.querySelector('.rc-slider-handle');
+      const focus = jest.spyOn(handle, 'focus');
+
+      fireEvent.keyDown(handle, { keyCode: keyCode.RIGHT });
+
+      expect(focus).toHaveBeenCalledTimes(1);
+      expect(focus).toHaveBeenCalledWith();
+      expect(handle).toHaveFocus();
+    });
+
     it('focus', () => {
       const handleFocus = jest.fn();
       const { container, unmount } = render(
@@ -532,9 +563,12 @@ describe('Slider', () => {
       const onFocus = jest.fn();
       const onBlur = jest.fn();
       const ref = React.createRef();
-      render(<Slider ref={ref} onFocus={onFocus} onBlur={onBlur} />);
+      const { container } = render(<Slider ref={ref} onFocus={onFocus} onBlur={onBlur} />);
+      const focus = jest.spyOn(container.querySelector('.rc-slider-handle'), 'focus');
 
-      ref.current.focus();
+      act(() => ref.current.focus());
+      expect(focus).toHaveBeenCalledTimes(1);
+      expect(focus).toHaveBeenCalledWith();
       expect(onFocus).toHaveBeenCalled();
 
       ref.current.blur();
