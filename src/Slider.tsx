@@ -590,7 +590,9 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
     },
     blur: () => {
       const container = containerRef.current;
-      const activeElement = container?.ownerDocument.activeElement;
+      // Inside a shadow tree the document only reports the host.
+      const root = container?.getRootNode?.() as Document | ShadowRoot;
+      const activeElement = (root ?? container?.ownerDocument)?.activeElement;
       if (activeElement && container.contains(activeElement)) {
         (activeElement as HTMLElement).blur();
       }

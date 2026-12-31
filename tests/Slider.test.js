@@ -541,6 +541,29 @@ describe('Slider', () => {
       expect(onBlur).toHaveBeenCalled();
     });
 
+    it('blurs only the slider handle in a shadow root', () => {
+      const host = document.body.appendChild(document.createElement('div'));
+      const root = host.attachShadow({ mode: 'open' });
+      const container = root.appendChild(document.createElement('div'));
+      const other = root.appendChild(document.createElement('button'));
+      const ref = React.createRef();
+      const { getByRole, unmount } = render(<Slider ref={ref} />, { container });
+
+      try {
+        act(() => ref.current.focus());
+        expect(root.activeElement).toBe(getByRole('slider'));
+        act(() => ref.current.blur());
+        expect(root.activeElement).toBeNull();
+
+        other.focus();
+        ref.current.blur();
+        expect(root.activeElement).toBe(other);
+      } finally {
+        unmount();
+        host.remove();
+      }
+    });
+
     it('blurs only the slider handle in its own document', () => {
       const frame = document.body.appendChild(document.createElement('iframe'));
       const doc = frame.contentDocument;
