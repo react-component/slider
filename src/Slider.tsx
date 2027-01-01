@@ -1,6 +1,5 @@
 import {
   isEqual,
-  isReactRenderable,
   useControlledState,
   useEvent,
   useLayoutEffect,
@@ -243,7 +242,6 @@ const Slider = React.forwardRef<SliderRef, SliderProps<number | number[]>>((prop
 
         return markObj;
       })
-      .filter(({ label }) => isReactRenderable(label))
       .sort((a, b) => a.value - b.value);
   }, [marks]);
 

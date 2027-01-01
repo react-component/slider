@@ -19,18 +19,35 @@ describe('marks', () => {
     const marks = { 0: 0, 30: '30', 99: '', 100: '100' };
 
     const { container } = render(<Slider value={30} marks={marks} />);
-    expect(container.getElementsByClassName('rc-slider-mark-text')).toHaveLength(3);
+    expect(container.getElementsByClassName('rc-slider-mark-text')).toHaveLength(4);
     expect(container.getElementsByClassName('rc-slider-mark-text')[0].innerHTML).toBe('0');
     expect(container.getElementsByClassName('rc-slider-mark-text')[1].innerHTML).toBe('30');
-    expect(container.getElementsByClassName('rc-slider-mark-text')[2].innerHTML).toBe('100');
+    expect(container.getElementsByClassName('rc-slider-mark-text')[2].innerHTML).toBe('');
+    expect(container.getElementsByClassName('rc-slider-mark-text')[3].innerHTML).toBe('100');
 
     const { container: container2 } = render(<Slider range value={[0, 30]} marks={marks} />);
-    expect(container2.getElementsByClassName('rc-slider-mark-text')).toHaveLength(3);
+    expect(container2.getElementsByClassName('rc-slider-mark-text')).toHaveLength(4);
     expect(container2.getElementsByClassName('rc-slider-mark-text')[0].innerHTML).toBe('0');
     expect(container2.getElementsByClassName('rc-slider-mark-text')[1].innerHTML).toBe('30');
-    expect(container2.getElementsByClassName('rc-slider-mark-text')[2].innerHTML).toBe('100');
+    expect(container2.getElementsByClassName('rc-slider-mark-text')[2].innerHTML).toBe('');
+    expect(container2.getElementsByClassName('rc-slider-mark-text')[3].innerHTML).toBe('100');
 
     expect(container.querySelector('.rc-slider-with-marks')).toBeTruthy();
+  });
+
+  it('should render an empty string mark', () => {
+    const { container } = render(
+      <Slider
+        defaultValue={0}
+        marks={{
+          0: 'empty',
+          50: '',
+          100: 'full',
+        }}
+      />,
+    );
+
+    expect(container.querySelector('.rc-slider-mark-text[style*="left: 50%"]')).toBeTruthy();
   });
 
   it('should select correct value while click on marks', () => {
